@@ -4,6 +4,8 @@
 export interface BrakeOptions {
   /** Hard actions allowed inside the window before the brake trips. */
   maxHardActions: number;
+  /** The same for people banned at the door for their name: these come in waves, so the limit is higher. */
+  maxNameBans: number;
   windowMs: number;
   /** Joins inside `raidWindowMs` that count as a raid. */
   raidJoins: number;
@@ -14,6 +16,7 @@ export interface BrakeOptions {
 
 export const DEFAULT_BRAKE: BrakeOptions = {
   maxHardActions: 10,
+  maxNameBans: 30,
   windowMs: 5 * 60_000,
   raidJoins: 20,
   raidWindowMs: 60_000,
@@ -22,12 +25,13 @@ export const DEFAULT_BRAKE: BrakeOptions = {
 
 export interface ChatBrakeState {
   hardActionsAt: number[];
+  nameBansAt: number[];
   joinsAt: number[];
   raidUntil: number;
 }
 
 export function newBrakeState(): ChatBrakeState {
-  return { hardActionsAt: [], joinsAt: [], raidUntil: 0 };
+  return { hardActionsAt: [], nameBansAt: [], joinsAt: [], raidUntil: 0 };
 }
 
 const prune = (xs: number[], now: number, windowMs: number): number[] =>
@@ -54,4 +58,11 @@ export function recordHardAction(s: ChatBrakeState, now: number, o: BrakeOptions
   s.hardActionsAt = prune([...s.hardActionsAt, now], now, o.windowMs);
   if (inRaid(s, now)) return false;
   return s.hardActionsAt.length > o.maxHardActions;
+}
+
+/** The same brake for bans at the door (spam in the name). A forbidden word that is too wide must not empty the group. */
+export function recordNameBan(s: ChatBrakeState, now: number, o: BrakeOptions): boolean {
+  s.nameBansAt = prune([...s.nameBansAt, now], now, o.windowMs);
+  if (inRaid(s, now)) return false;
+  return s.nameBansAt.length > o.maxNameBans;
 }

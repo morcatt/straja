@@ -1,6 +1,7 @@
 // Commands used inside the group (PROMPT.md 4.5). Pure: returns intents for the executor.
 // Admin-only commands are checked against the admin list the app already has.
 
+import { nameOkKey, NEXT_NAME } from './pipeline.js';
 import { parseWords } from './admin.js';
 import type { Store } from './store.js';
 import type { Intent } from './types.js';
@@ -183,6 +184,8 @@ function runCommand(name: string, input: GroupCommandInput, deps: GroupCommandDe
     case 'unban': {
       const target = targetOf(input);
       if (target === undefined) return [say('group.reply_or_id')];
+      // The admin wants this person back: their name must not get them banned again at the door.
+      deps.store.putMeta(nameOkKey(chatId, target), NEXT_NAME);
       return [{ kind: 'unban', chatId, userId: target }, say('group.unbanned', { user: target })];
     }
     case 'trust': {

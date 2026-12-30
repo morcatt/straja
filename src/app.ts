@@ -6,17 +6,17 @@ import { Bot } from 'grammy';
 import { redact } from './config.js';
 import { compileRule, loadRulePack, type CompiledRule, type Level, type Pattern, type RuleFile } from './core/rules.js';
 import { evaluate } from './core/verdict.js';
-import { displayName, toIncoming, type TgMessage } from './bot/adapter.js';
+import { displayName, namePartsOf, type TgMessage, type TgUser, toIncoming } from './bot/adapter.js';
 import { addManaged, createAdmin, langOf, managedChats, moveChatSettings, ownerLang, START_JOURNAL, START_SETUP, titleOf, type AdminInput, type AdminOutcome, type Keyboard } from './bot/admin.js';
 import { describeRefusal, execute, undoButtons } from './bot/executor.js';
 import { groupCommand, parseCommand } from './bot/group-commands.js';
 import { NaiveBayes, type Label } from './core/classifier.js';
 import { AiJudge } from './ai/judge.js';
 import { ChatQueue } from './bot/chat-queue.js';
-import { createEnv, isFresh, onJoin, processMessage, ruleText, type Env } from './bot/pipeline.js';
+import { byNameKey, checkJoin, createEnv, isFresh, nameOkKey, NEXT_NAME, onJoin, processMessage, ruleText, wasBannedAtDoor, type Env } from './bot/pipeline.js';
 import { telegramPort, CALLBACK_RE } from './bot/telegram-port.js';
 import { levelOf, type Store } from './bot/store.js';
-import type { ChatSettings, Intent, UndoRecord } from './bot/types.js';
+import type { ChatSettings, Intent, JoinEvent, UndoRecord } from './bot/types.js';
 import { t as translate } from './i18n.js';
 
 export const ADMIN_CACHE_MS = 10 * 60_000;
@@ -399,7 +399,14 @@ export async function createApp(opts: AppOptions): Promise<App> {
     if (ids === null) return;
     const incoming = toIncoming(raw, { updateId, isEdit, adminIds: ids });
     const fresh = isFresh(env, updateId);
-    const intents: Intent[] = processMessage(env, incoming);
+    // Telegram's own notes show the person's name: "X joined the group", "X was removed".
+    const atDoor: Intent[] = [];
+    if (fresh && !isEdit) {
+      for (const u of raw.new_chat_members ?? []) atDoor.push(...checkJoin(env, joinOf(raw.chat, u, raw.from?.id, ids, raw.message_id)));
+      const left = raw.left_chat_member;
+      if (left && wasBannedAtDoor(env, raw.chat.id, left.id)) atDoor.push({ kind: 'delete', chatId: raw.chat.id, messageId: raw.message_id });
+    }
+    const intents: Intent[] = [...atDoor, ...processMessage(env, incoming)];
     if (ai && !isEdit && intents.some((i) => i.kind === 'journal' && i.grey)) {
       // Background: the message stays where it is, the newcomer stays muted, and the answer goes to the journal.
       later(secondOpinion(raw.chat.id, incoming.userId, raw.message_id, incoming.text));
@@ -443,13 +450,32 @@ export async function createApp(opts: AppOptions): Promise<App> {
         ),
       );
     }
-    if (intents.length === 0) return;
-    // Enforcement goes to this chat's queue: it does not block the polling loop, and a flood wait
-    // here delays only this chat. Notes go to the background as before.
+    dispatch(raw.chat.id, intents);
+  }
+
+  /**
+   * Enforcement goes to this chat's queue: it does not block the polling loop, and a flood wait
+   * here delays only this chat. Notes go to the background.
+   */
+  function dispatch(chatId: number, intents: Intent[]): void {
     const enforce = intents.filter(isEnforcement);
     const notes = intents.filter((i) => !isEnforcement(i));
-    if (enforce.length > 0) later(chatQueue.enqueue(raw.chat.id, () => execute(port, enforce, execOpts)));
+    if (enforce.length > 0) later(chatQueue.enqueue(chatId, () => execute(port, enforce, execOpts)));
     if (notes.length > 0) later(execute(port, notes, execOpts));
+  }
+
+  /** Someone who came in. Bots, admins and people an admin added are left alone. */
+  function joinOf(chat: { id: number; title?: string }, u: TgUser, addedBy: number | undefined, adminList: ReadonlySet<number>, noteId?: number): JoinEvent {
+    const byAdmin = addedBy !== undefined && addedBy !== u.id && adminList.has(addedBy);
+    return {
+      chatId: chat.id,
+      userId: u.id,
+      userName: displayName(u),
+      nameParts: namePartsOf(u),
+      chatTitle: chat.title,
+      noteId,
+      exempt: u.is_bot === true || adminList.has(u.id) || byAdmin,
+    };
   }
 
   /**
@@ -470,7 +496,7 @@ export async function createApp(opts: AppOptions): Promise<App> {
         continue;
       }
       replies.push({
-        text: t(rec.chatId, 'ban.private', { group: titleOf(store, rec.chatId) }),
+        text: t(rec.chatId, store.getMeta(byNameKey(rec.id)) === undefined ? 'ban.private' : 'ban.private_name', { group: titleOf(store, rec.chatId) }),
         keyboard: [[{ text: t(rec.chatId, 'btn.appeal'), data: `a:${rec.id}` }]],
       });
     }
@@ -521,12 +547,16 @@ export async function createApp(opts: AppOptions): Promise<App> {
     await handleGroupMessage(ctx.editedMessage as TgMessage, ctx.update.update_id, true);
   });
 
-  bot.on('chat_member', (ctx) => {
+  bot.on('chat_member', async (ctx) => {
     rememberTitle(ctx.chat.id, ctx.chat.title);
     const u = ctx.chatMember;
     const wasOut = u.old_chat_member.status === 'left' || u.old_chat_member.status === 'kicked';
     const isIn = u.new_chat_member.status === 'member' || u.new_chat_member.status === 'restricted';
-    if (wasOut && isIn) onJoin(env, ctx.chat.id, u.new_chat_member.user.id);
+    if (!wasOut || !isIn) return;
+    onJoin(env, ctx.chat.id, u.new_chat_member.user.id);
+    const ids = await adminIds(ctx.chat.id);
+    // Fail-open: without the admin list nobody is judged by their name.
+    if (ids !== null) dispatch(ctx.chat.id, checkJoin(env, joinOf(ctx.chat, u.new_chat_member.user, u.from.id, ids)));
   });
 
   // ---- buttons -----------------------------------------------------------------------------
@@ -569,7 +599,7 @@ export async function createApp(opts: AppOptions): Promise<App> {
     // A reply to the journal entry: the admin sees the message text, and "undo" can read it from there.
     const entry = sentFor(id).find((r) => r.kind === 'journal' && r.chat === to);
     try {
-      const sent = await port.sendMessage(to, t(rec.chatId, 'journal.appeal', { who, message: rec.messageId }), undoButtons(t, rec.chatId, id), entry?.id);
+      const sent = await port.sendMessage(to, t(rec.chatId, rec.messageId === 0 ? 'journal.appeal_name' : 'journal.appeal', { who, message: rec.messageId }), undoButtons(t, rec.chatId, id), entry?.id);
       if (typeof sent === 'number') onSent(id, 'journal', to, sent);
     } catch (e) {
       safeLog('appeal_failed', { error: describeRefusal(e) });
@@ -639,19 +669,23 @@ export async function createApp(opts: AppOptions): Promise<App> {
     // On an appeal the text is in the entry it answers to.
     const entry = originalTextOf(cb.message) !== undefined ? cb.message : cb.message?.reply_to_message;
     const original = originalTextOf(entry);
+    // A ban for the name says nothing about the text, so there is nothing to learn from it.
+    const byName = store.getMeta(byNameKey(id)) !== undefined;
     if (kind === 'c') {
-      learn(original, 'spam');
+      if (!byName) learn(original, 'spam');
       store.deleteUndo(id);
       await answer(translate(lang, 'cb.noted'));
       tellDecision(rec, false);
       later(closeJournal(id, cb.message, translate(lang, 'journal.closed_keep', { admin })));
       return;
     }
-    learn(original, 'ham');
+    if (!byName) learn(original, 'ham');
     const done: string[] = [];
     try {
       if (rec.actions.includes('ban')) {
         await port.unbanMember(rec.chatId, rec.userId);
+        // They come back through the group link: the same name must not get them banned again.
+        store.putMeta(nameOkKey(rec.chatId, rec.userId), store.getMeta(byNameKey(id)) ?? NEXT_NAME);
         done.push(translate(lang, 'journal.done_ban'));
       }
       if (rec.actions.includes('mute')) {

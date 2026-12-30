@@ -11,6 +11,10 @@ export interface IncomingMessage {
   userIsBot: boolean;
   /** Name as shown in Telegram, for the journal only (never used for decisions). */
   userName?: string;
+  /** The shown name and the username, checked for spam. Not stored. */
+  nameParts?: string[];
+  /** Telegram's own note ("X joined the group"), not something the person wrote. */
+  isService?: boolean;
   /** Group title, for the journal only. */
   chatTitle?: string;
   text: string;
@@ -19,6 +23,19 @@ export interface IncomingMessage {
   senderIsPrivileged: boolean;
   /** Message is a redirected post from the linked channel (invariant 2). */
   isLinkedChannelPost: boolean;
+}
+
+/** Someone came into the group. Telegram may tell it twice: as a member update and as a note in the chat. */
+export interface JoinEvent {
+  chatId: number;
+  userId: number;
+  userName?: string;
+  nameParts: string[];
+  chatTitle?: string;
+  /** Id of the "X joined the group" note, when that is what we got. */
+  noteId?: number;
+  /** An admin, someone an admin added, or a bot: never touched. */
+  exempt: boolean;
 }
 
 export type Mode = 'observe' | 'active';

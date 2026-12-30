@@ -11,6 +11,14 @@ export interface TgEntity {
   url?: string;
 }
 
+export interface TgUser {
+  id: number;
+  is_bot?: boolean;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+}
+
 export interface TgMessage {
   message_id: number;
   chat: { id: number; type?: string; title?: string };
@@ -22,6 +30,8 @@ export interface TgMessage {
   entities?: TgEntity[];
   caption_entities?: TgEntity[];
   is_automatic_forward?: boolean;
+  new_chat_members?: TgUser[];
+  left_chat_member?: TgUser;
 }
 
 /**
@@ -45,6 +55,12 @@ export function displayName(from: { first_name?: string; last_name?: string; use
   return [name, handle && `(${handle})`].filter(Boolean).join(' ') || undefined;
 }
 
+/** What is checked for spam in a name: the shown name, and the username without "@". */
+export function namePartsOf(from: TgUser | undefined): string[] {
+  if (!from) return [];
+  return [[from.first_name, from.last_name].filter(Boolean).join(' '), from.username ?? ''].filter((x) => x !== '');
+}
+
 export function toIncoming(
   m: TgMessage,
   opts: { updateId: number; isEdit: boolean; adminIds: ReadonlySet<number> },
@@ -60,6 +76,8 @@ export function toIncoming(
     userId: from?.id ?? m.sender_chat?.id ?? 0,
     userIsBot: from?.is_bot === true,
     userName: displayName(from),
+    nameParts: namePartsOf(from),
+    isService: m.new_chat_members !== undefined || m.left_chat_member !== undefined,
     chatTitle: m.chat.title,
     text: extractText(m),
     isEdit: opts.isEdit,

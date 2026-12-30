@@ -425,3 +425,213 @@ describe('secrets in logs', () => {
     expect(JSON.stringify(logs)).not.toContain(TOKEN);
   });
 });
+
+describe('spam in the name of someone who joins', () => {
+  type Who = { id: number; is_bot: boolean; first_name: string; last_name?: string; username?: string };
+  const who = (id: number, first_name: string, extra: Partial<Who> = {}): Who => ({ id, is_bot: false, first_name, ...extra });
+  /** The member update. */
+  const joined = (u: Who, by: { id: number } = u) => ({
+    update_id: upd++,
+    chat_member: { chat: chat(), from: { ...user(by.id), ...by }, date: 0, old_chat_member: { status: 'left', user: u }, new_chat_member: { status: 'member', user: u } },
+  });
+  /** Telegram's note in the chat: "X joined the group". */
+  const note = (us: Who[], by: { id: number } = us[0]!, field: 'new_chat_members' | 'left_chat_member' = 'new_chat_members') => ({
+    update_id: upd++,
+    message: { message_id: mid++, date: 0, chat: chat(), from: { ...user(by.id), ...by }, [field]: field === 'left_chat_member' ? us[0] : us },
+  });
+  const says = (u: Who, text: string) => ({ update_id: upd++, message: { message_id: mid++, date: 0, chat: chat(), from: u, text } });
+  const journal = () => api.of('sendMessage').filter((c) => c.params['chat_id'] === JOURNAL);
+  const PORN = () => who(700, 'Порно тут', { username: 'free_video' });
+
+  it('is banned at once and the note with the name is removed; one report, whichever update comes first', async () => {
+    for (const noteFirst of [false, true]) {
+      api.reset();
+      await boot();
+      const u = PORN();
+      const n = note([u]);
+      for (const x of noteFirst ? [n, joined(u)] : [joined(u), n]) await send(app, x);
+      expect(api.of('banChatMember')).toHaveLength(1);
+      expect(api.of('deleteMessage').map((c) => c.params['message_id'])).toEqual([n.message.message_id]);
+      expect(journal()).toHaveLength(1);
+      expect(String(journal()[0]!.params['text'])).toContain('Spam in the name: banned when joining');
+      expect(String(journal()[0]!.params['text'])).toContain('Why: in the name: porn');
+      expect(api.of('sendMessage').filter((c) => c.params['chat_id'] === GROUP)).toHaveLength(0);
+    }
+  });
+
+  it('the note "X was removed" goes too', async () => {
+    await boot();
+    const u = PORN();
+    await send(app, joined(u));
+    const left = note([u], { id: 1 }, 'left_chat_member');
+    await send(app, left);
+    expect(api.of('deleteMessage').map((c) => c.params['message_id'])).toEqual([left.message.message_id]);
+  });
+
+  it('catches the username, split and lookalike letters, and the words of the group', async () => {
+    for (const u of [who(701, 'Anna', { username: 'hot_porn_4u' }), who(702, 'П.О.Р.Н.О'), who(703, 'пopнo'), who(704, 'Ира ❤️ LAG53'), who(705, 'Казино', { last_name: 'бонус' })]) {
+      api.reset();
+      const store = new MemoryStore();
+      store.putMeta(`custom_words:${GROUP}`, JSON.stringify(['lag53']));
+      await boot({ store });
+      await send(app, joined(u));
+      expect(api.of('banChatMember'), u.first_name).toHaveLength(1);
+    }
+  });
+
+  it('ordinary names are left alone', async () => {
+    await boot();
+    for (const [i, n] of ['Алексей', 'Alex Essex', 'xxx_dima_xxx', 'Форд Эскорт', 'VPN-мастер', 'Дмитрий С.', 'MAX88', '日本', ''].entries()) {
+      const u = who(720 + i, n);
+      await send(app, joined(u));
+      await send(app, note([u]));
+    }
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(api.of('deleteMessage')).toHaveLength(0);
+    expect(journal()).toHaveLength(0);
+  });
+
+  it('a link or a channel in the name is only reported', async () => {
+    await boot();
+    const u = who(730, 'Anna @best_channel');
+    await send(app, joined(u));
+    await send(app, note([u]));
+    await send(app, says(u, CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(api.of('deleteMessage')).toHaveLength(0);
+    expect(journal()).toHaveLength(1);
+    expect(String(journal()[0]!.params['text'])).toContain('Suspicious name');
+  });
+
+  it('observe mode only reports, once', async () => {
+    await boot({ active: false });
+    const u = PORN();
+    await send(app, joined(u));
+    await send(app, note([u]));
+    await send(app, says(u, CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(api.of('deleteMessage')).toHaveLength(0);
+    expect(journal()).toHaveLength(1);
+    expect(String(journal()[0]!.params['text'])).toContain('OBSERVE');
+  });
+
+  it('admins, bots and people added by an admin are not judged by their name', async () => {
+    api.admins.set(GROUP, [7]);
+    await boot();
+    await send(app, joined(who(7, 'Порно админ')));
+    await send(app, joined({ ...PORN(), id: 740, is_bot: true }));
+    await send(app, joined({ ...PORN(), id: 741 }, { id: 7 }));
+    await send(app, note([{ ...PORN(), id: 742 }], { id: 7 }));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(journal()).toHaveLength(0);
+  });
+
+  it('no admin list: nobody is judged by their name (fail-open)', async () => {
+    api.adminListFails = true;
+    await boot();
+    await send(app, joined(PORN()));
+    expect(api.of('banChatMember')).toHaveLength(0);
+  });
+
+  it('a newcomer who changes the name later is caught at the next message', async () => {
+    await boot();
+    await send(app, joined(who(750, 'Anna')));
+    await send(app, says(who(750, 'Порно тут'), 'Привет'));
+    expect(api.of('deleteMessage')).toHaveLength(1);
+    expect(api.of('banChatMember')).toHaveLength(1);
+    expect(String(journal()[0]!.params['text'])).toMatch(/message deleted, user banned[\s\S]*in the name: porn[\s\S]*Text: Привет/);
+  });
+
+  it('an old member is never banned for the name; the admins hear about it once', async () => {
+    await boot();
+    for (let i = 0; i < 3; i++) await send(app, says(who(760, 'Порно тут'), CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(api.of('deleteMessage')).toHaveLength(0);
+    expect(journal()).toHaveLength(1);
+  });
+
+  it('"undo" lifts the ban, never posts the name in the group, learns nothing, and the person can come back', async () => {
+    api.admins.set(GROUP, [7]);
+    await boot();
+    await send(app, joined(PORN()));
+    const j = journal()[0]!;
+    const kb = (j.params['reply_markup'] as { inline_keyboard: Array<Array<{ callback_data: string }>> }).inline_keyboard[0]!;
+    api.reset();
+    await send(app, callback(7, kb[0]!.callback_data, String(j.params['text'])));
+    expect(api.of('unbanChatMember')).toHaveLength(1);
+    expect(api.of('sendMessage').filter((c) => c.params['chat_id'] === GROUP)).toHaveLength(0);
+    expect(app.env.store.getMeta('classifier')).toBeUndefined();
+    await send(app, joined(PORN()));
+    await send(app, note([PORN()]));
+    await send(app, says(PORN(), CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(api.of('deleteMessage')).toHaveLength(0);
+  });
+
+  it('only the forgiven name is forgiven: a different spam name later is judged again', async () => {
+    api.admins.set(GROUP, [7]);
+    await boot();
+    await send(app, joined(PORN()));
+    const j = journal()[0]!;
+    const kb = (j.params['reply_markup'] as { inline_keyboard: Array<Array<{ callback_data: string }>> }).inline_keyboard[0]!;
+    await send(app, callback(7, kb[0]!.callback_data, String(j.params['text'])));
+    api.reset();
+    // Still a newcomer, new spam name: banned again.
+    await send(app, joined(PORN()));
+    await send(app, says({ ...PORN(), first_name: 'Казино бонус' }, CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(1);
+  });
+
+  it('months later, as a regular member with a new spam name: reported, not banned; the spam itself is removed', async () => {
+    api.admins.set(GROUP, [7]);
+    await boot();
+    await send(app, joined(PORN()));
+    const j = journal()[0]!;
+    const kb = (j.params['reply_markup'] as { inline_keyboard: Array<Array<{ callback_data: string }>> }).inline_keyboard[0]!;
+    await send(app, callback(7, kb[0]!.callback_data, String(j.params['text'])));
+    for (let i = 0; i < 6; i++) await send(app, says(PORN(), CLEAN));
+    api.reset();
+    const stolen = { ...PORN(), first_name: 'Казино бонус' };
+    await send(app, says(stolen, CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    expect(String(journal()[0]!.params['text'])).toContain('Suspicious name');
+    await send(app, says(stolen, SPAM));
+    expect(api.of('deleteMessage')).toHaveLength(1);
+    expect(api.of('restrictChatMember')).toHaveLength(1);
+    expect(api.of('banChatMember')).toHaveLength(0);
+  });
+
+  it('/unban by id: the person can come back with the name they have, but not with another spam name', async () => {
+    api.admins.set(GROUP, [7]);
+    await boot();
+    await send(app, message(7, '/unban 1234567'));
+    api.reset();
+    await send(app, joined({ ...PORN(), id: 1234567 }));
+    expect(api.of('banChatMember')).toHaveLength(0);
+    await send(app, says({ ...PORN(), id: 1234567, first_name: 'Казино бонус' }, CLEAN));
+    expect(api.of('banChatMember')).toHaveLength(1);
+  });
+
+  it('someone banned for the name hears that it was the name, and can ask for a check', async () => {
+    await boot();
+    api.botRights.set(GROUP, { status: 'kicked', user: { id: 700, is_bot: false, first_name: 'x' } });
+    await send(app, joined(PORN()));
+    api.reset();
+    await send(app, { update_id: upd++, message: { message_id: mid++, date: 0, chat: { id: 700, type: 'private', first_name: 'x' }, from: PORN(), text: '/start' } });
+    const dm = api.of('sendMessage').find((c) => c.params['chat_id'] === 700)!;
+    expect(String(dm.params['text'])).toContain('took your name for an advertisement');
+    const ask = (dm.params['reply_markup'] as { inline_keyboard: Array<Array<{ callback_data: string }>> }).inline_keyboard[0]![0]!.callback_data;
+    await send(app, { update_id: upd++, callback_query: { id: 'q', from: PORN(), chat_instance: 'x', data: ask, message: { message_id: 1, date: 0, chat: { id: 700, type: 'private' }, text: 'x' } } });
+    expect(String(journal().at(-1)!.params['text'])).toContain('ban for the name was a mistake');
+  });
+
+  it('a wave of 25 is banned to the last one; a rule that is far too wide still hits the brake', async () => {
+    await boot();
+    for (let i = 0; i < 25; i++) await send(app, note([{ ...PORN(), id: 800 + i }]));
+    expect(api.of('banChatMember')).toHaveLength(25);
+    expect(app.env.store.getChat(GROUP)?.mode).toBe('active');
+    for (let i = 0; i < 10; i++) await send(app, note([{ ...PORN(), id: 900 + i }]));
+    expect(api.of('banChatMember')).toHaveLength(30);
+    expect(app.env.store.getChat(GROUP)?.mode).toBe('observe');
+  });
+});

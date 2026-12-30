@@ -162,6 +162,7 @@
       "title": "Newcomer posts a link (check by admins; links are normal for members)",
       "severity": "gray",
       "levels": ["new"],
+      "where": "text",
       "pattern": {
         "type": "regex",
         "source": "(https?://|www\\.|t\\.me/)\\S+"
@@ -173,6 +174,86 @@
       "negatives": [
         { "text": "Как поставить DSM 7.2 без интернета на диске? Пишите здесь" },
         { "text": "Спасибо, помогло, вопросов больше нет" }
+      ]
+    },
+    {
+      "id": "adult_ads",
+      "title": "Porn and sex services advertised",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "where": "text",
+      "pattern": {
+        "type": "all_of",
+        "patterns": [
+          { "type": "words", "words": ["порно", "порнуха", "порнушка", "порево", "секс", "интим", "интим услуги", "эскорт услуги", "porn", "porno", "sex", "nudes", "escort service"] },
+          {
+            "type": "words",
+            "words": [
+              "подпишись", "подписывайся", "подписывайтесь", "заходи", "заходите", "переходи", "переходите", "жми", "жмите",
+              "в лс", "в личку", "в профиле", "слив", "сливы", "порно канал", "порно чат", "порно бот", "секс чат", "секс знакомства",
+              "интим услуги", "эскорт услуги", "бесплатное порно", "порно бесплатно",
+              "join us", "join now", "join my", "subscribe", "click here", "in my profile", "link in bio", "dm me", "pm me",
+              "free porn", "porn channel", "porn chat", "sex chat", "sex dating", "escort service"
+            ]
+          }
+        ]
+      },
+      "positives": [
+        { "text": "Порно канал, заходи" },
+        { "text": "Горячее п0рно без регистрации, подписывайся" },
+        { "text": "Интим услуги, пишите в лс" },
+        { "text": "Free porn, click here" },
+        { "text": "Sex chat 24/7, link in bio" }
+      ],
+      "negatives": [
+        { "text": "Как заблокировать порно сайты на роутере для ребёнка?" },
+        { "text": "Есть ссылка на гайд, как закрыть порно через AdGuard?" },
+        { "text": "Immich помечает фото с пляжа как porn, как отключить?" },
+        { "text": "Заходи в панель управления и включи SSH" }
+      ]
+    },
+    {
+      "id": "adult_name",
+      "title": "Porn advertised in a person's name",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "where": "name",
+      "pattern": {
+        "type": "words",
+        "words": ["порно", "порнуха", "порнушка", "порево", "порнография", "секс", "интим", "porn", "porno", "sex", "nudes", "onlyfans"]
+      },
+      "positives": [
+        { "text": "Порно тут" },
+        { "text": "П.О.Р.Н.О канал" },
+        { "text": "пopнo видео" },
+        { "text": "free_porn_video" }
+      ],
+      "negatives": [
+        { "text": "Алексей Интимов" },
+        { "text": "Alex Essex" },
+        { "text": "xxx_dima_xxx" },
+        { "text": "Форд Эскорт" }
+      ]
+    },
+    {
+      "id": "name_link",
+      "title": "A link or a channel in a person's name (check by admins)",
+      "severity": "gray",
+      "levels": ["new"],
+      "where": "name",
+      "pattern": {
+        "type": "regex",
+        "source": "(https?://|www\\.|t\\.me/|(?<![\\p{L}\\p{N}])@[a-z][a-z0-9_]{4,}|[a-z0-9]\\.(com|ru|net|org|xyz|top|site|shop|club|online)(?![\\p{L}\\p{N}]))"
+      },
+      "positives": [
+        { "text": "Заработок @best_channel" },
+        { "text": "Anna t.me/example" },
+        { "text": "example-shop.top" }
+      ],
+      "negatives": [
+        { "text": "Дмитрий С." },
+        { "text": "J.R. Smith" },
+        { "text": "dima_nas" }
       ]
     }
   ]

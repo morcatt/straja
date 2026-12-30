@@ -1,7 +1,7 @@
 // Turns a message into a verdict with an explanation (PROMPT.md 4.1 and 4.2).
 // Pure: the caller (the bot) decides how to carry it out.
 
-import { type CompiledRule, type Level } from './rules.js';
+import { type CompiledRule, type Level, type Severity } from './rules.js';
 import { normalize } from './normalize.js';
 
 export type Action =
@@ -105,7 +105,7 @@ export function evaluate(
     // Trusted users are checked with the member rules; their action is only ever "review".
     const ruleLevel: Level = input.level === 'trusted' ? 'member' : input.level;
     for (const rule of rules) {
-      if (!rule.levels.includes(ruleLevel)) continue;
+      if (rule.where === 'name' || !rule.levels.includes(ruleLevel)) continue;
       if (rule.matches(forms)) {
         matches.push({ ruleId: rule.id, title: rule.title, severity: rule.severity });
       }
@@ -133,5 +133,29 @@ export function evaluate(
       explanation: 'internal error, fail-open',
       error: (e as Error).message,
     };
+  }
+}
+
+// ---- spam in a person's name (checked when they join, and when a newcomer writes) ----
+
+export interface NameVerdict {
+  severity: Severity;
+  ruleIds: string[];
+  /** The parts of the name that matched. */
+  matched: string[];
+}
+
+/**
+ * Checks each part of a name (the shown name, the username) on its own, so that words from two parts
+ * never add up to a phrase. Returns null when nothing matched. An internal error is "nothing" (fail-open).
+ */
+export function evaluateName(parts: readonly string[], rules: readonly CompiledRule[]): NameVerdict | null {
+  try {
+    const forms = parts.filter((p) => p.trim() !== '').map((p) => ({ part: p, form: normalize(p) }));
+    const hits = rules.filter((r) => r.where !== 'text' && r.levels.includes('new') && forms.some((f) => r.matches(f.form)));
+    if (hits.length === 0) return null;
+    return { severity: hits.some((r) => r.severity === 'clear') ? 'clear' : 'gray', ruleIds: hits.map((r) => r.id), matched: forms.filter((f) => hits.some((r) => r.matches(f.form))).map((f) => f.part) };
+  } catch {
+    return null;
   }
 }

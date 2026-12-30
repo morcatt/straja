@@ -25,6 +25,8 @@ export interface RuleFile {
   title: string;
   severity: Severity;
   levels: Level[];
+  /** What the rule looks at: messages, people's names, or both (when absent). */
+  where?: 'text' | 'name';
   pattern: Pattern;
   /** Messages that this rule MUST catch (checked by CI). */
   positives: RuleExample[];
@@ -173,6 +175,9 @@ export function validateRulePack(pack: unknown): ValidationError[] {
     if (!Array.isArray(levels) || levels.length === 0 || !levels.every((l) => LEVELS.includes(l))) {
       out.push({ path: `${path}.levels`, message: 'levels must be a non-empty list of new, member, trusted' });
     }
+    if (r['where'] !== undefined && r['where'] !== 'text' && r['where'] !== 'name') {
+      out.push({ path: `${path}.where`, message: 'where must be text or name (or absent for both)' });
+    }
     validatePattern(r['pattern'], `${path}.pattern`, out);
     const lv = Array.isArray(levels) ? (levels.filter((l) => LEVELS.includes(l)) as Level[]) : [];
     validateExamples(r['positives'], `${path}.positives`, out, lv);
@@ -194,13 +199,14 @@ type Matcher = (forms: NormalizedText) => boolean;
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function compileWords(words: string[]): Matcher {
-  // Words match whole tokens on the spaced form. "lс" etc. are handled by the skeleton.
-  const alts = words.map((w) => normalize(w).spaced).filter((w) => w.length > 0);
-  const re = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${alts.map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`,
-    'u',
-  );
-  return (f) => re.test(f.spaced) || re.test(f.skeletonSpaced);
+  // Words match whole tokens on the spaced form. Lookalike letters are handled by the skeleton: the word is
+  // turned into its own skeleton too, or a Cyrillic word would never match there ("п0рн0" for "порно").
+  const forms = words.map((w) => normalize(w));
+  const tokens = (alts: string[]): RegExp =>
+    new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(alts)].filter((w) => w.length > 0).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'u');
+  const plain = tokens(forms.map((w) => w.spaced));
+  const skeleton = tokens(forms.flatMap((w) => [w.spaced, w.skeletonSpaced]));
+  return (f) => plain.test(f.spaced) || skeleton.test(f.skeletonSpaced);
 }
 
 function compileRegex(source: string, flags = ''): Matcher {
@@ -228,6 +234,7 @@ export interface CompiledRule {
   title: string;
   severity: Severity;
   levels: Level[];
+  where?: 'text' | 'name';
   matches: Matcher;
   file: RuleFile;
 }
@@ -238,6 +245,7 @@ export function compileRule(rule: RuleFile): CompiledRule {
     title: rule.title,
     severity: rule.severity,
     levels: rule.levels,
+    where: rule.where,
     matches: compilePattern(rule.pattern),
     file: rule,
   };

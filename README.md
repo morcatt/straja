@@ -40,12 +40,21 @@ An example with made-up people; the replies and buttons are the bot's real texts
 | Promised percentages | "Earn 15% per week with us" | Ban | Mute |
 | Guaranteed profit | "Guaranteed returns, invest today" | Ban | Mute |
 | Casinos and betting | "Best casino bonus" | Ban | Mute |
+| Porn ads | "Free porn, click here" | Ban | Mute |
 | Your own words | `/kw word` | Ban | Mute |
 | Asks to write in private | "PM me for details" | Ban | Nothing |
 | Easy money | "Easy money from home" | Short mute, you decide | Nothing |
 | Any link | "Look: `https://example.com`" | Short mute, you decide | Nothing |
 
 With a ban or a mute for obvious spam, the message is deleted. With a short mute where you decide, it stays in the group. Ordinary technical talk ("How do I set up VPN on Synology?") is left alone.
+
+**Names are checked too.** As soon as someone joins, the bot looks at their name and @username:
+
+- **Obvious ads** (porn, VPN for sale, casinos, words you added with `/kw`): the newcomer is banned and the "joined the group" note is deleted, so the name does not stay in the chat.
+- **A link or a @channel in the name:** the bot only tells you.
+- **A regular member** is never banned for a name; the bot tells you once.
+
+A newcomer's name is checked again when they write, because it can be changed after joining.
 
 ## When it is wrong
 
@@ -132,6 +141,7 @@ Pick the one you like and save it: [shield](logo/shield.png) or [guard](logo/gua
 - It reads text, captions and links. It does not read text inside pictures, voice messages, or the buttons under a post.
 - A forwarded ad is treated as a message of the person who forwarded it, and only its text is checked.
 - Messages written in the name of a channel are not checked.
+- It does not delete messages of other bots. If another bot greets a newcomer by name, that greeting stays.
 - It can be wrong. That is why it starts by only watching.
 - So far it has been tried in a small real group, not yet in a large one.
 

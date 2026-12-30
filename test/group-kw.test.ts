@@ -4,7 +4,7 @@ import { groupCommand, type GroupCommandDeps } from '../src/bot/group-commands.j
 function deps(initial: string[] = []) {
   const state = { words: [...initial], skip: [] as string[] };
   const d: GroupCommandDeps = {
-    store: {} as never,
+    store: { putMeta: () => undefined } as never,
     t: (_c, key, vars) => `${key}${vars ? JSON.stringify(vars) : ''}`,
     rules: () => undefined,
     now: () => 0,
