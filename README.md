@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/banner.en.jpg" width="100%" alt="Straja: anti-spam bot for Telegram groups. A black character shaped like a speech bubble holds a blue shield against a red message that says 300%"></p>
 
-[Install](#install-about-10-minutes) · [Limits](#limits) · [Admin guide (Russian)](docs/ADMIN_GUIDE.ru.md) · [Русский](README.ru.md)
+[Install](#install-about-10-minutes) · [Commands](#commands) · [Limits](#limits) · [Admin guide (Russian)](docs/ADMIN_GUIDE.ru.md) · [Русский](README.ru.md)
 
 You run the bot yourself, on your own computer, server or NAS. It removes spam, tells people why, and reports everything to a private chat that only you see.
 
@@ -21,10 +21,37 @@ An example with made-up people; the replies and buttons are the bot's real texts
 | A regular member | The message is deleted, the person is muted for a few minutes and told why. The bot never bans a regular member on its own |
 | An admin | Nothing |
 
-- A link from someone new: a short mute, and you decide.
-- Obvious spam means: selling VPN and other goods, "write me in private", betting, "guaranteed profit". You can add your own words with `/kw word`.
-- It understands Russian and English. Its messages are in Russian or English.
 - **It deletes nothing at first.** It only reports what it would do, until you turn it on.
+- It understands Russian and English. Its messages are in Russian or English.
+
+## How it decides
+
+1. A new or edited message arrives. Messages from admins are not checked.
+2. The bot compares the text, caption and links with its rules and with your own words.
+3. It looks at who wrote it. Someone is new if they joined while the bot was there and have written fewer than 5 ordinary messages. Everyone who was in the group before counts as a regular member.
+4. It acts as in the table above and sends you a report: who, where, why and what was written.
+5. If there are too many removals and mutes within a few minutes, the bot stops deleting, goes back to only watching, and tells you.
+
+## What it catches
+
+| Kind of spam | Example | Someone new | A regular member |
+|---|---|---|---|
+| Selling VPN and proxies | "Best VPN deal today, promo code FAST50, dm me" | Ban | Mute |
+| Promised percentages | "Earn 15% per week with us" | Ban | Mute |
+| Guaranteed profit | "Guaranteed returns, invest today" | Ban | Mute |
+| Casinos and betting | "Best casino bonus" | Ban | Mute |
+| Your own words | `/kw word` | Ban | Mute |
+| Asks to write in private | "PM me for details" | Ban | Nothing |
+| Easy money | "Easy money from home" | Short mute, you decide | Nothing |
+| Any link | "Look: `https://example.com`" | Short mute, you decide | Nothing |
+
+With a ban or a mute for obvious spam, the message is deleted. With a short mute where you decide, it stays in the group. Ordinary technical talk ("How do I set up VPN on Synology?") is left alone.
+
+## When it is wrong
+
+- **You** press "Not spam: undo" under the report. The bot lifts the mute or ban and puts the text back in the group. After a ban, the person comes back on their own through the group link.
+- **The member** sees two buttons under the notice: "Why?" and "This is a mistake". The second one asks you to check.
+- **A banned newcomer** can open the bot in private, press Start and ask for a check.
 
 ## Install (about 10 minutes)
 
@@ -50,6 +77,49 @@ It asks for the language (Russian or English) and the token, then starts the bot
 4. Read the reports for a few days, then press **Turn on: remove spam**.
 
 More detail, updates and problems: [installation guide](docs/INSTALL.md). For group admins: [admin guide (Russian)](docs/ADMIN_GUIDE.ru.md).
+
+## Commands
+
+Commands are written in the group. The bot removes an admin's command from the group and answers in private. So each admin needs to open the bot once and press Start.
+
+**As a reply to someone's message (admins only)**
+
+| Command | What happens |
+|---|---|
+| `/spam` | Delete the message and ban its author |
+| `/warn` | Warn the author in the group |
+| `/mute` | Stop them from writing for an hour |
+| `/unmute` | Let them write again |
+| `/ban` | Ban |
+| `/unban` | Lift the ban |
+| `/trust` | Trust the author: the bot does not delete their messages on its own, it only reports to you |
+
+`/mute`, `/unmute`, `/ban` and `/unban` also take the id from a report: `/unmute 1234567890`.
+
+**Words (admins only)**
+
+| Command | What happens |
+|---|---|
+| `/kw word, another word` | Forbid words in this group |
+| `/unkw word` | Remove a word you added |
+| `/words` | Show all words, built-in and your own |
+| `/skipword word` | Turn off a built-in word in this group |
+| `/unskipword word` | Turn it back on |
+
+**For everyone in the group**
+
+| Command | What happens |
+|---|---|
+| `/rules` | Show the group's rules |
+| `/report` | As a reply to a message: ask the admins to check it |
+
+**For the owner of the bot**
+
+| Command | What happens |
+|---|---|
+| `/start` | In private with the bot: open the menu with buttons |
+| `/setup` | In the group: connect it, if the button did not work |
+| `/journal` | In the reports chat: connect it, if the button did not work |
 
 ## A picture for your bot
 
