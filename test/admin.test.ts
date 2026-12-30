@@ -146,8 +146,15 @@ describe('claiming ownership', () => {
     expect(String(lastPanel(OWNER).params['text'])).toContain('not right');
 
     await send(app, privateText(OWNER, `/claim ${code}`) as never);
-    // One reply: the confirmation, what to do next, and a button that opens Telegram's group picker.
-    expect(String(lastPanel(OWNER).params['text'])).toContain('owner');
+    // The confirmation and the first question, in both languages.
+    const first = lastPanel(OWNER);
+    expect(String(first.params['text'])).toContain('You are now the owner');
+    expect(String(first.params['text'])).toContain('Выберите язык');
+    expect(buttonsOf(first)).toEqual(['first:ru', 'first:en']);
+
+    // Then what to do next, in that language, with a button that opens Telegram's group picker.
+    await send(app, press(OWNER, 'first:ru') as never);
+    expect(String(lastPanel(OWNER).params['text'])).toContain('Подключите группу');
     expect(urlsOf(lastPanel(OWNER))).toEqual([
       'https://t.me/straja_test_bot?startgroup=setup&admin=delete_messages+restrict_members',
     ]);
@@ -320,6 +327,7 @@ describe('the main menu', () => {
 
   it('without a group it offers only to connect one or to try a text', async () => {
     await boot();
+    await send(app, press(OWNER, 'first:en') as never);
     await send(app, privateText(OWNER, '/start') as never);
     expect(buttonsOf(lastPanel(OWNER))).toEqual(['setup', 't']);
   });
@@ -345,11 +353,10 @@ describe('the main menu', () => {
     }
   });
 
-  it('before there is a group, the language is that of the owner\'s Telegram', async () => {
+  it('before there is a group, the menu speaks the language the owner picked', async () => {
     await boot();
-    const update = privateText(OWNER, '/start') as unknown as { message: { from: Record<string, unknown> } };
-    update.message.from = { ...update.message.from, language_code: 'ru' };
-    await send(app, update as never);
+    await send(app, press(OWNER, 'first:ru') as never);
+    await send(app, privateText(OWNER, '/start') as never);
     expect(String(lastPanel(OWNER).params['text'])).toContain('удаляет спам');
   });
 });
@@ -697,6 +704,21 @@ describe('first start through the group picker', () => {
     expect(panel(OWNER).some((c) => String(c.params['text']).includes('только наблюдает'))).toBe(true);
     // Nothing of this is shown in the group.
     expect(api.of('sendMessage').some((c) => c.params['chat_id'] === GROUP)).toBe(false);
+  });
+
+  it('the picked language wins over the language of Telegram, in private and in the new group', async () => {
+    await boot();
+    await send(app, privateText(OWNER, '/start') as never);
+    expect(buttonsOf(lastPanel(OWNER))).toEqual(['first:ru', 'first:en']);
+    await send(app, press(901, 'first:ru') as never); // not the owner
+    expect(app.env.store.getMeta('owner_lang')).toBeUndefined();
+    await send(app, press(OWNER, 'first:ru') as never);
+    await send(app, from(groupText(OWNER, '/start@straja_test_bot setup'), 'en') as never);
+    expect(app.env.store.getMeta(`lang:${GROUP}`)).toBe('ru');
+    expect(panel(OWNER).some((c) => String(c.params['text']).includes('Следующий шаг'))).toBe(true);
+    // Asked once: with a group connected, /start opens the menu.
+    await send(app, privateText(OWNER, '/start') as never);
+    expect(buttonsOf(lastPanel(OWNER))).not.toContain('first:ru');
   });
 
   it('someone who is not the owner cannot do it, and a plain /start in a group does nothing', async () => {

@@ -165,5 +165,8 @@ else
   say "It already has an owner. Settings: https://t.me/${bot}" "Владелец у него уже есть. Настройки: https://t.me/${bot}"
 fi
 line
-say "To stop the bot:   docker compose down" "Остановить бота:   docker compose down"
-say "To start it again: docker compose up -d" "Запустить снова:   docker compose up -d"
+# Installed with sudo: the everyday commands need it too.
+sudo=""
+if [ -n "${SUDO_USER:-}" ]; then sudo="sudo "; fi
+say "To stop the bot:   ${sudo}docker compose down" "Остановить бота:   ${sudo}docker compose down"
+say "To start it again: ${sudo}docker compose up -d" "Запустить снова:   ${sudo}docker compose up -d"

@@ -37,9 +37,10 @@ It asks for the token and starts the bot. If Docker needs admin rights (many ser
 
 **3. Open the link** it shows and press **Start**. The bot guides you from there, with buttons:
 
-1. **Choose the group**: pick your group and confirm the rights.
-2. **Choose the reports chat**: a new private group, only for you.
-3. Read the reports for a few days, then press **Turn on: remove spam**.
+1. Choose the language.
+2. **Choose the group**: pick your group and confirm the rights.
+3. **Choose the reports chat**: a new private group, only for you.
+4. Read the reports for a few days, then press **Turn on: remove spam**.
 
 More detail, updates and problems: [installation guide](docs/INSTALL.md). For group admins: [admin guide (Russian)](docs/ADMIN_GUIDE.ru.md).
 

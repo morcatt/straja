@@ -7,7 +7,7 @@ import { redact } from './config.js';
 import { compileRule, loadRulePack, type CompiledRule, type Level, type Pattern, type RuleFile } from './core/rules.js';
 import { evaluate } from './core/verdict.js';
 import { displayName, toIncoming, type TgMessage } from './bot/adapter.js';
-import { addManaged, createAdmin, langOf, managedChats, moveChatSettings, START_JOURNAL, START_SETUP, titleOf, type AdminInput, type AdminOutcome, type Keyboard } from './bot/admin.js';
+import { addManaged, createAdmin, langOf, managedChats, moveChatSettings, ownerLang, START_JOURNAL, START_SETUP, titleOf, type AdminInput, type AdminOutcome, type Keyboard } from './bot/admin.js';
 import { describeRefusal, execute, undoButtons } from './bot/executor.js';
 import { groupCommand, parseCommand } from './bot/group-commands.js';
 import { NaiveBayes, type Label } from './core/classifier.js';
@@ -362,8 +362,11 @@ export async function createApp(opts: AppOptions): Promise<App> {
         addManaged(store, raw.chat.id);
         if (!existed) {
           if (!store.getChat(raw.chat.id)) store.putChat({ chatId: raw.chat.id, ...opts.defaults, journalChatId: opts.journalChatId });
-          // Start in the language of the owner's Telegram; it can be changed on the settings screen.
-          if ((raw.from as { language_code?: string }).language_code?.startsWith('ru') && store.getMeta(`lang:${raw.chat.id}`) === undefined) store.putMeta(`lang:${raw.chat.id}`, 'ru');
+          // Start in the language the owner picked, else that of their Telegram; the settings screen can change it.
+          if (store.getMeta(`lang:${raw.chat.id}`) === undefined) {
+            const telegram = (raw.from as { language_code?: string }).language_code?.startsWith('ru') ? 'ru' : 'en';
+            store.putMeta(`lang:${raw.chat.id}`, ownerLang(store) ?? telegram);
+          }
         }
         const link = `https://t.me/${me.username}?start=g${raw.chat.id}`;
         const chat = store.getChat(raw.chat.id)!;

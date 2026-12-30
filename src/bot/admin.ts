@@ -75,6 +75,12 @@ export function langOf(store: Store, chatId: number): Lang {
   return isLang(v) ? v : 'en';
 }
 
+/** The language the owner picked at the first start, for the private menu and for new groups. */
+export function ownerLang(store: Store): Lang | undefined {
+  const v = store.getMeta('owner_lang');
+  return v !== undefined && isLang(v) ? v : undefined;
+}
+
 /** Words a rule is tested with, to show the admin what the bot will catch (PROMPT 4.5). */
 export function wordVariants(word: string): string[] {
   const w = word.trim().toLowerCase();
@@ -177,13 +183,13 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
     deps.store.putMeta(`selected:${userId}`, String(chatId));
   };
 
-  /** The panel speaks the language of the owner's group; before there is one, the language of their Telegram. */
+  /** The panel speaks the language of the owner's group; before there is one, the language they picked, or that of their Telegram. */
   const panelLang = (userId: number, hint?: string): Lang => {
     const selected = stateOf(userId).chatId;
     const ids = [...(selected === undefined ? [] : [selected]), ...managedChats(deps.store)];
     const known = ids.find((id) => deps.store.getMeta(`lang:${id}`) !== undefined);
     if (known !== undefined) return langOf(deps.store, known);
-    return hint?.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+    return ownerLang(deps.store) ?? (hint?.toLowerCase().startsWith('ru') ? 'ru' : 'en');
   };
 
   const journalName = (chatId: number): string | null => {
@@ -195,9 +201,15 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
   const pickGroup = (label: string, start: string, rights = ''): Keyboard =>
     deps.username ? [[{ text: label, url: `https://t.me/${deps.username}?startgroup=${start}${rights}` }]] : [];
 
-  const howToConnect = (lang: Lang, before = ''): AdminReply => ({
-    text: `${before}${t(lang, 'menu.forward_chat')}`,
+  const howToConnect = (lang: Lang): AdminReply => ({
+    text: t(lang, 'menu.forward_chat'),
     keyboard: pickGroup(t(lang, 'menu.pick_group'), START_SETUP, '&admin=delete_messages+restrict_members'),
+  });
+
+  /** The very first question. In both languages, because the answer is not known yet. */
+  const askLanguage = (before: 'menu.claimed' | null = null): AdminReply => ({
+    text: (['ru', 'en'] as const).map((l) => `${before === null ? '' : `${t(l, before)} `}${t(l, 'menu.pick_language')}`).join('\n\n'),
+    keyboard: [[{ text: 'Русский', data: 'first:ru' }, { text: 'English', data: 'first:en' }]],
   });
 
   /** What each group is doing now, then one button per thing the owner can do. */
@@ -304,6 +316,7 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
       return { replies: [chatScreen(chatId)] };
     }
     if (trimmed === '/start' || trimmed === '/menu') {
+      if (ownerLang(deps.store) === undefined && managedChats(deps.store).length === 0) return { replies: [askLanguage()] };
       s.awaiting = undefined;
       return { replies: [menu(lang)] };
     }
@@ -360,6 +373,11 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
     if (data === 'menu') {
       s.awaiting = undefined;
       return ok([menu(ui)]);
+    }
+    const first = /^first:(en|ru)$/.exec(data);
+    if (first) {
+      deps.store.putMeta('owner_lang', first[1]!);
+      return ok([howToConnect(first[1] as Lang)]);
     }
     if (data === 'setup') {
       s.awaiting = undefined;
@@ -497,7 +515,7 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
         if (m) {
           if (deps.claimCode !== null && m[1] === deps.claimCode) {
             deps.setOwner(input.userId);
-            return { replies: [howToConnect(lang, `${t(lang, 'menu.claimed')}\n\n`)] };
+            return { replies: [askLanguage('menu.claimed')] };
           }
           return { replies: [{ text: t(lang, 'menu.bad_code') }] };
         }
