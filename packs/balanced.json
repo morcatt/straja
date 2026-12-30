@@ -1,0 +1,179 @@
+{
+  "id": "balanced",
+  "title": "Echilibrat (ru + en)",
+  "language": "ru,en",
+  "rules": [
+    {
+      "id": "vpn_commercial",
+      "title": "VPN/proxy sold or promoted (technical talk is allowed)",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "pattern": {
+        "type": "all_of",
+        "patterns": [
+          { "type": "words", "words": ["vpn", "впн", "прокси", "proxy", "вpн"] },
+          {
+            "type": "words",
+            "words": [
+              "продам", "продаю", "продажа", "цена", "стоимость", "купить", "купи",
+              "скидка", "скидки", "промокод", "promo", "promo code", "price", "buy", "sale",
+              "пишите в лс", "напишите в лс", "пиши в лс", "в лс", "write me", "dm me"
+            ]
+          }
+        ]
+      },
+      "positives": [
+        { "text": "Продам VPN на год, цена 300р, пишите в лс" },
+        { "text": "Best VPN deal today, promo code FAST50, dm me" },
+        { "text": "П.Р.О.К.С.И купить недорого, в лс" }
+      ],
+      "negatives": [
+        { "text": "Поднял WireGuard на DS218, VPN через Tailscale работает нормально" },
+        { "text": "Если VPN не подключается, смотрите лог в /var/log, это не реклама" },
+        { "text": "Тот же прокси-сервер из гайда по Docker, ссылка на GitHub: https://github.com/example/proxy" }
+      ]
+    },
+    {
+      "id": "dm_bait",
+      "title": "Asks newcomers to write in private (typical bait)",
+      "severity": "clear",
+      "levels": ["new"],
+      "pattern": {
+        "type": "words",
+        "words": ["пишите в лс", "напишите в лс", "пиши в лс", "пишите в личку", "напишите в личку", "dm me", "pm me", "write me in dm"]
+      },
+      "positives": [
+        { "text": "Напишите в лс, помогу с работой" },
+        { "text": "pm me for details, legit income" }
+      ],
+      "negatives": [
+        { "text": "Ответ в этом топике, в ЛС ничего нового не будет" },
+        { "text": "Посмотрите мануал по DSM, там всё описано" }
+      ]
+    },
+    {
+      "id": "easy_money",
+      "title": "Easy money / work from home offers",
+      "severity": "gray",
+      "levels": ["new"],
+      "pattern": {
+        "type": "words",
+        "words": ["лёгкий заработок", "легкий заработок", "работа на дому", "заработок без вложений", "easy money", "earn from home"]
+      },
+      "positives": [
+        { "text": "Лёгкий заработок с телефона, без вложений" },
+        { "text": "Easy money, earn from home every day" }
+      ],
+      "negatives": [
+        { "text": "Не получилось с ремонтом, Synology помог заменить диск" },
+        { "text": "Сколько стоит NAS с четырьмя дисками?" }
+      ]
+    },
+    {
+      "id": "crypto_invest",
+      "title": "Guaranteed returns or daily percentage promises",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "pattern": {
+        "type": "regex",
+        "source": "((?<!\\p{L}|не\\s)гарантир\\p{L}*\\s+(доход(?!и|я)|прибыл|заработок)|(?<!\\p{L})(доход|прибыль|заработок)\\s+гарантир(ован|уе)|guaranteed\\s+(profit|returns?|income)|\\d{3,}\\s?%\\s*(в\\s+день|в\\s+сутки|per\\s+day|daily))"
+      },
+      "positives": [
+        { "text": "Гарантированный доход 300% в день, вкладывайте" },
+        { "text": "Guaranteed returns, invest today" },
+        { "text": "Гарантируем доход каждому" },
+        { "text": "Доход гарантирован, пишите" },
+        { "text": "Гарантированная прибыль без риска" },
+        { "text": "Прибыль гарантируем с первого дня" }
+      ],
+      "negatives": [
+        { "text": "Гарантированный доступ к разделу на RAID-1 не даёт" },
+        { "text": "Диск прогрелся до 45% в день нагрузки, это норма" },
+        { "text": "Пакет гарантированно доходит до сервера" },
+        { "text": "Никто не гарантирует доход, это обман" },
+        { "text": "Производитель гарантирует работу диска пять лет" }
+      ]
+    },
+    {
+      "id": "percent_profit",
+      "title": "Profit promised as a percentage per day, week or month",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "pattern": {
+        "type": "regex",
+        "source": "(?<!\\p{L})(доход(?!и|я)|прибыл|заработок|заработка|зарабатыва|инвест|вклад|profit|earn|invest)[^.!?\\n]{0,40}?(?<![\\d.,])\\d{2,}\\s?%\\s*(в\\s+(день|сутки|неделю|месяц)|per\\s+(day|week|month)|daily|weekly|monthly)"
+      },
+      "positives": [
+        { "text": "Доход 50% в день на автомате" },
+        { "text": "Прибыль до 300% в месяц" },
+        { "text": "Зарабатывайте 20% в неделю без вложений" },
+        { "text": "Earn 15% per week with us" }
+      ],
+      "negatives": [
+        { "text": "Диск заполнен на 50% в день, что делать?" },
+        { "text": "Массив заполняется примерно на 12% в месяц" },
+        { "text": "Заработал RAID, нагрузка 50% в день" },
+        { "text": "Температура доходит до 50 градусов, вентилятор 80% в сутки" },
+        { "text": "Вклад в банке 1.5% в месяц, скучно" }
+      ]
+    },
+    {
+      "id": "profit_percent",
+      "title": "Percentage per day, week or month promised as profit",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "pattern": {
+        "type": "regex",
+        "source": "(?<![\\d.,])\\d{2,}\\s?%\\s*(в\\s+(день|сутки|неделю|месяц)|per\\s+(day|week|month)|daily|weekly|monthly)[^.!?\\n]{0,40}?(?<!\\p{L})(доход(?!и|я)|прибыл|заработок|заработка|зарабатыва|инвест|вклад|profit|earn|invest)"
+      },
+      "positives": [
+        { "text": "50% в день чистой прибыли" },
+        { "text": "300% в месяц, пассивный доход" },
+        { "text": "20% weekly profit" }
+      ],
+      "negatives": [
+        { "text": "Диск заполнен на 50% в день, что делать?" },
+        { "text": "Массив заполняется примерно на 12% в месяц" },
+        { "text": "Заработал RAID, нагрузка 50% в день" },
+        { "text": "Температура доходит до 50 градусов, вентилятор 80% в сутки" },
+        { "text": "Вклад в банке 1.5% в месяц, скучно" }
+      ]
+    },
+    {
+      "id": "casino_betting",
+      "title": "Casinos and betting",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "pattern": {
+        "type": "words",
+        "words": ["казино", "casino", "1xbet", "1win", "ставки на спорт", "betting"]
+      },
+      "positives": [
+        { "text": "Лучшее казино с бонусом, регистрация по ссылке" },
+        { "text": "Best casino bonus, betting odds here" }
+      ],
+      "negatives": [
+        { "text": "Скрипт для Plex на DS218, как настроить транскодинг?" },
+        { "text": "Ставлю Ubuntu на старый ноут, всё работает" }
+      ]
+    },
+    {
+      "id": "new_link",
+      "title": "Newcomer posts a link (check by admins; links are normal for members)",
+      "severity": "gray",
+      "levels": ["new"],
+      "pattern": {
+        "type": "regex",
+        "source": "(https?://|www\\.|t\\.me/)\\S+"
+      },
+      "positives": [
+        { "text": "Заходи сюда https://example-offer.test/bonus" },
+        { "text": "check www.example-shop.test now" }
+      ],
+      "negatives": [
+        { "text": "Как поставить DSM 7.2 без интернета на диске? Пишите здесь" },
+        { "text": "Спасибо, помогло, вопросов больше нет" }
+      ]
+    }
+  ]
+}

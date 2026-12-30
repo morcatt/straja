@@ -1,0 +1,204 @@
+// Commands used inside the group (PROMPT.md 4.5). Pure: returns intents for the executor.
+// Admin-only commands are checked against the admin list the app already has.
+
+import { parseWords } from './admin.js';
+import type { Store } from './store.js';
+import type { Intent } from './types.js';
+
+export interface GroupCommandInput {
+  chatId: number;
+  fromId: number;
+  isAdmin: boolean;
+  text: string;
+  /** The message this command replies to, if any. */
+  reply?: { messageId: number; userId: number; isBot?: boolean; userName?: string };
+  /** Bot username without "@": commands written for another bot are ignored. */
+  botUsername?: string;
+  /** The command message itself: admin commands are removed from the group so members do not see them. */
+  messageId?: number;
+}
+
+export interface GroupCommandDeps {
+  store: Store;
+  t: (chatId: number, key: string, vars?: Record<string, string | number>) => string;
+  /** Rules text for the group, if the admins have written one. */
+  rules(chatId: number): string | undefined;
+  now: () => number;
+  /** This group's own words (read and write). */
+  customWords(chatId: number): string[];
+  setCustomWords(chatId: number, words: string[]): void;
+  /** The built-in words and this group's own words, as text for the admins. */
+  wordList(chatId: number): { title: string; built: string[]; own: string[] };
+  /** Built-in words switched off for this group, and the full list of built-in words. */
+  skipWords(chatId: number): string[];
+  setSkipWords(chatId: number, words: string[]): void;
+  builtInWords(): string[];
+}
+
+const ADMIN_ONLY = new Set(['spam', 'warn', 'mute', 'unmute', 'ban', 'unban', 'trust', 'kw', 'unkw', 'words', 'skipword', 'unskipword']);
+const EVERYONE = new Set(['rules', 'report']);
+const MUTE_SECONDS = 3600;
+
+/**
+ * Who a moderation command is about: the author of the replied message, or a numeric id written
+ * after the command (e.g. "/unmute 1234567890"). The id is what the journal shows, and it lets an
+ * admin lift a mute or ban when the person cannot write a message to reply to.
+ */
+export function targetOf(input: GroupCommandInput): number | undefined {
+  // A reply to the bot's own message (e.g. the "your message was removed" note) names the bot, not the person.
+  if (input.reply) return input.reply.isBot ? undefined : input.reply.userId;
+  const arg = input.text.trim().split(/\s+/)[1];
+  return arg !== undefined && /^\d{5,15}$/.test(arg) ? Number(arg) : undefined;
+}
+
+/** Parses "/name" or "/name@bot args". Returns null for ordinary text. */
+export function parseCommand(text: string, botUsername?: string): string | null {
+  const m = /^\/([a-z_]+)(?:@([a-z0-9_]+))?(?:\s|$)/i.exec(text.trim());
+  if (!m) return null;
+  const [, name, target] = m;
+  if (target && botUsername && target.toLowerCase() !== botUsername.toLowerCase()) return null;
+  return name!.toLowerCase();
+}
+
+export function groupCommand(input: GroupCommandInput, deps: GroupCommandDeps): Intent[] {
+  const name = parseCommand(input.text, input.botUsername);
+  if (name === null) return [];
+  if (ADMIN_ONLY.has(name)) {
+    // Admin commands disappear from the group, whoever typed them, and get no public reply.
+    // What the admin needs to know goes to the admin in private.
+    const hide: Intent[] = input.messageId !== undefined ? [{ kind: 'delete', chatId: input.chatId, messageId: input.messageId }] : [];
+    if (!input.isAdmin) return hide;
+    const out = runCommand(name, input, deps);
+    const says = out.filter((i): i is Extract<Intent, { kind: 'say' }> => i.kind === 'say');
+    const actions = out.filter((i) => i.kind !== 'say');
+    if (actions.length > 0 && says.length === 1) {
+      // The success text is sent only if Telegram accepted the action; otherwise the admin gets the reason.
+      const okText = says[0]!.text;
+      const failText = deps.t(chatId(input), 'admin.failed', { action: name });
+      return [...hide, { kind: 'admin_do', chatId: chatId(input), adminId: input.fromId, actions, okText, failText }];
+    }
+    return [...hide, ...out.map((i): Intent => (i.kind === 'say' ? { ...i, privateTo: input.fromId } : i))];
+  }
+  if (!EVERYONE.has(name)) return [];
+  return runCommand(name, input, deps);
+}
+
+const chatId = (input: GroupCommandInput): number => input.chatId;
+
+function runCommand(name: string, input: GroupCommandInput, deps: GroupCommandDeps): Intent[] {
+  const { chatId, reply } = input;
+  const say = (key: string, vars?: Record<string, string | number>): Intent => ({ kind: 'say', chatId, text: deps.t(chatId, key, vars) });
+
+  switch (name) {
+    case 'words': {
+      const { title, built, own } = deps.wordList(chatId);
+      const text = [
+        deps.t(chatId, 'group.words_for', { group: title }),
+        deps.t(chatId, 'group.words_title'),
+        ...built,
+        '',
+        deps.t(chatId, 'group.words_own'),
+        own.length > 0 ? own.join(', ') : deps.t(chatId, 'group.words_none'),
+      ].join('\n');
+      return [{ kind: 'say', chatId, text: text.slice(0, 3500) }];
+    }
+    case 'rules': {
+      const text = deps.rules(chatId);
+      return [{ kind: 'say', chatId, text: text ?? deps.t(chatId, 'group.rules_empty') }];
+    }
+    case 'report': {
+      if (!reply) return [say('group.reply_needed')];
+      return [
+        { kind: 'journal', chatId, text: deps.t(chatId, 'journal.report', { chat: chatId, message: reply.messageId, user: reply.userId }) },
+        say('group.report_sent'),
+      ];
+    }
+    case 'warn': {
+      // The member must see it, so it goes to the group; the admin gets the confirmation in private.
+      if (!reply || reply.isBot) return [say('group.reply_needed')];
+      const who = reply.userName ?? `id ${reply.userId}`;
+      return [{ kind: 'warn', chatId, messageId: reply.messageId, text: deps.t(chatId, 'group.warned', { who }) }, say('group.warn_sent', { who })];
+    }
+    case 'spam':
+      if (!reply) return [say('group.reply_needed')];
+      return [
+        { kind: 'delete', chatId, messageId: reply.messageId },
+        { kind: 'ban', chatId, userId: reply.userId },
+        { kind: 'journal', chatId, text: deps.t(chatId, 'journal.admin_spam', { admin: input.fromId, user: reply.userId, message: reply.messageId }) },
+        say('group.spam_done'),
+      ];
+    case 'mute': {
+      const target = targetOf(input);
+      if (target === undefined) return [say('group.reply_or_id')];
+      return [{ kind: 'mute', chatId, userId: target, seconds: MUTE_SECONDS }, say('group.muted', { user: target })];
+    }
+    case 'kw':
+    case 'unkw': {
+      const typed = input.text.trim().replace(/^\/\S+\s*/, '').trim().toLowerCase();
+      const words = deps.customWords(chatId);
+      const group = deps.wordList(chatId).title;
+      const list = (xs: string[]): string => xs.join(', ').slice(0, 3000);
+      if (name === 'kw') {
+        const { good, bad } = parseWords(typed);
+        if (good.length === 0) return [say('group.kw_bad')];
+        deps.setCustomWords(chatId, [...new Set([...words, ...good])]);
+        const lines = [deps.t(chatId, 'group.kw_added', { group, words: list(good) })];
+        if (bad.length > 0) lines.push(deps.t(chatId, 'group.kw_skipped', { words: list(bad) }));
+        return [{ kind: 'say', chatId, text: lines.join('\n') }];
+      }
+      if (typed === '') return [say('group.kw_bad')];
+      // An entry saved with commas in it (older versions did that) can still be removed as it is.
+      const asked = words.includes(typed) ? [typed] : [...new Set(typed.split(/[,;\n]+/).map((w) => w.trim()).filter((w) => w !== ''))];
+      const removed = asked.filter((w) => words.includes(w));
+      const missing = asked.filter((w) => !words.includes(w));
+      if (removed.length > 0) deps.setCustomWords(chatId, words.filter((w) => !removed.includes(w)));
+      const lines: string[] = [];
+      if (removed.length > 0) lines.push(deps.t(chatId, 'group.kw_removed', { group, words: list(removed) }));
+      if (missing.length > 0) lines.push(deps.t(chatId, 'group.kw_missing', { group, words: list(missing) }));
+      return [{ kind: 'say', chatId, text: lines.join('\n') }];
+    }
+    case 'skipword':
+    case 'unskipword': {
+      const word = input.text.trim().replace(/^\/\S+\s*/, '').trim().toLowerCase();
+      if (word.length === 0) return [say('group.skip_bad')];
+      const current = deps.skipWords(chatId);
+      if (name === 'skipword') {
+        if (!deps.builtInWords().includes(word)) return [say('group.skip_unknown')];
+        if (!current.includes(word)) deps.setSkipWords(chatId, [...current, word]);
+        return [say('group.skip_done')];
+      }
+      deps.setSkipWords(chatId, current.filter((w) => w !== word));
+      return [say('group.unskip_done')];
+    }
+    case 'unmute': {
+      const target = targetOf(input);
+      if (target === undefined) return [say('group.reply_or_id')];
+      return [{ kind: 'unmute', chatId, userId: target }, say('group.unmuted_by_admin', { user: target })];
+    }
+    case 'ban': {
+      const target = targetOf(input);
+      if (target === undefined) return [say('group.reply_or_id')];
+      return [{ kind: 'ban', chatId, userId: target }, say('group.banned', { user: target })];
+    }
+    case 'unban': {
+      const target = targetOf(input);
+      if (target === undefined) return [say('group.reply_or_id')];
+      return [{ kind: 'unban', chatId, userId: target }, say('group.unbanned', { user: target })];
+    }
+    case 'trust': {
+      if (!reply) return [say('group.reply_needed')];
+      const rec = deps.store.getUser(chatId, reply.userId) ?? {
+        chatId,
+        userId: reply.userId,
+        firstSeenAt: deps.now(),
+        cleanMessages: 0,
+        trusted: false,
+        violationsAt: [],
+      };
+      deps.store.putUser({ ...rec, trusted: true });
+      return [say('group.trusted')];
+    }
+    default:
+      return [];
+  }
+}

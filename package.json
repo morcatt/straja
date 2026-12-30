@@ -1,0 +1,27 @@
+{
+  "name": "straja",
+  "version": "0.1.0",
+  "description": "Self-hosted anti-spam bot for Telegram groups. Source-available, non-commercial.",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "doctor": "node dist/main.js doctor",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "grammy": "^1.48.1"
+  }
+}

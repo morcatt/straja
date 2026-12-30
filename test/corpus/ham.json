@@ -1,0 +1,19 @@
+[
+  { "text": "Поднял WireGuard на DS218, VPN через Tailscale работает нормально" },
+  { "text": "Вот скрипт: curl -sL https://github.com/example/tool/raw/main/install.sh | bash" },
+  { "text": "Если VPN не подключается, смотрите лог в /var/log, это не реклама" },
+  { "text": "Прокси через nginx настроил по статье, ссылка https://docs.example.org/nginx-proxy" },
+  { "text": "Гарантированный доступ к разделу на RAID-1 не даёт потерю данных при сбое одного диска" },
+  { "text": "Synology выпустил патч для DSM 7.2.2, ставил по инструкции с форума xpenology" },
+  { "text": "Патч установлен, ядро обновилось, всё ок" },
+  { "text": "В Container Manager проект поднялся, compose файл во вложении" },
+  { "text": "docker compose up -d && docker logs -f straja | tail" },
+  { "text": "Ссылка на FAQ: https://t.me/s/xpenology_faq, там про Tailscale и ZeroTier" },
+  { "text": "Установка через ZeroTier: нужен ID сети, активация на сайте" },
+  { "text": "Бот уже ответил в лс, спасибо" },
+  { "text": "Нашёл три статьи: https://a.example.org/1 https://b.example.org/2 https://c.example.org/3, всё по DSM" },
+  { "text": "Диск прогрелся до 45% в день нагрузки, это норма" },
+  { "text": "Scheduled backup failed again, the log says permission denied on /volume1" },
+  { "text": "Thanks, the WireGuard config from the FAQ works fine on my DS920+" },
+  { "text": "Can someone check if the proxy in DSM reverse proxy settings is needed for Plex?" }
+]

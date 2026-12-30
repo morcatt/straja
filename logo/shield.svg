@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Straja">
+  <rect width="512" height="512" fill="#101216"/>
+  <path d="M256 92 C300 122 346 134 392 136 V252 C392 334 334 390 256 424 C178 390 120 334 120 252 V136 C166 134 212 122 256 92 Z" fill="#F1F0EC"/>
+  <circle cx="186" cy="246" r="23" fill="#101216"/>
+  <circle cx="256" cy="246" r="23" fill="#101216"/>
+  <circle cx="326" cy="246" r="23" fill="#526BFF"/>
+</svg>

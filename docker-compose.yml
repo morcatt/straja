@@ -1,0 +1,26 @@
+# Straja on Docker. Secrets come from .env (never committed). Data lives in ./data.
+#   cp .env.example .env   # then put BOT_TOKEN in it
+#   docker compose run --rm straja doctor
+#   docker compose up -d
+services:
+  straja:
+    build: .
+    image: straja:0.1.0
+    restart: unless-stopped
+    env_file: .env
+    # The user that owns ./data. setup.sh fills these in on Linux; 1000 is the image's own user.
+    user: "${STRAJA_UID:-1000}:${STRAJA_GID:-1000}"
+    volumes:
+      - ./data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

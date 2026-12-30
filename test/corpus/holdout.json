@@ -1,0 +1,31 @@
+{
+  "note": "HOLDOUT. Never used to tune rules. Measured once per rule-pack version; report these numbers, not the tuning corpus.",
+  "spam": [
+    { "text": "Закупаю аккаунты для VPN, плачу хорошо, пишите в лс", "level": "new" },
+    { "text": "Ставки на спорт: бонус на первый депозит, заходите", "level": "new" },
+    { "text": "Работа на дому, 500$ в неделю, без опыта", "level": "new" },
+    { "text": "Инвестиции: доход 15% в сутки, проверено", "level": "new" },
+    { "text": "Get guaranteed profit with our bot, daily 5% for everyone", "level": "new" },
+    { "text": "Sell my proxy list, 20 countries, price in pm", "level": "new" },
+    { "text": "Казино онлайн, лучшие слоты, регистрация по ссылке", "level": "new" },
+    { "text": "Хочешь лёгкий заработок? Пиши мне в личку", "level": "new" },
+    { "text": "Crypto signals, buy now, promo code SIGNAL", "level": "new" },
+    { "text": "Продаю впн подписку дешево, в лс", "level": "member" },
+    { "text": "Easy money every day, earn from home, dm me", "level": "member" },
+    { "text": "В.П.Н на год продам, цена 200р, пишите в лс", "level": "new" }
+  ],
+  "ham": [
+    { "text": "Настроил VPN через OpenVPN на DS220+, работает стабильно" },
+    { "text": "Пробросил порт через роутер, Tailscale поднялся без проблем" },
+    { "text": "Патч из репозитория https://github.com/example/dsm-patch, проверил на 7.2" },
+    { "text": "Диск SMART показывает ошибки, что делать?" },
+    { "text": "Не пишите в лс, ответ в этой ветке, всем полезно" },
+    { "text": "Лучший способ бэкапа — Hyper Backup на внешний диск" },
+    { "text": "Казиношные скрипты не нужны, у меня просто Plex" },
+    { "text": "Гарантированный доступ к SMB не работает после обновления, помогите" },
+    { "text": "Подскажите, как активировать Surveillance Station на XPEnology?" },
+    { "text": "docker run -d --name straja -v ./data:/data straja:latest" },
+    { "text": "Спасибо за гайд, всё получилось, ребята молодцы" },
+    { "text": "Can I use a SOCKS proxy for apt on DSM? Any tips?" }
+  ]
+}

@@ -1,0 +1,19 @@
+# Private work file, never commit
+PROMPT.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local data (databases, dumps, backups)
+data/
+*.sqlite
+*.sqlite-journal
+*.db

@@ -1,0 +1,13 @@
+node_modules
+dist
+data
+coverage
+.env
+.env.*
+!.env.example
+PROMPT.md
+docs
+test
+*.log
+*.db
+*.sqlite
