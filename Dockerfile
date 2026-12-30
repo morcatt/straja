@@ -17,6 +17,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY packs ./packs
+# Files keep the rights they had on the host, and some NAS make downloads private to one user.
+RUN chmod -R a+rX dist packs package.json package-lock.json
 
 # Run as the non-root user that ships with the Node image; the data folder must be writable by it.
 RUN mkdir -p /app/data && chown -R node:node /app/data

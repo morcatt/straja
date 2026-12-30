@@ -98,6 +98,7 @@ chmod 600 .env
 # The bot must be able to write in ./data. On Linux the folder keeps its real owner inside the container,
 # so the container runs as that owner. Started with sudo, the folder goes to the image's own user instead.
 mkdir -p data
+chmod 700 data
 if [ "$(uname -s)" = Linux ]; then
   if [ "$(id -u)" = 0 ]; then
     uid=1000; gid=1000
@@ -127,6 +128,8 @@ while [ "$i" -lt 60 ]; do
     break
   fi
   if printf '%s' "$logs" | grep -q -e '401: Unauthorized' -e 'invalid configuration'; then break; fi
+  # The same fatal error three times: waiting longer will not help.
+  if [ "$(printf '%s\n' "$logs" | grep -c 'fatal: ')" -ge 3 ]; then break; fi
   sleep 2
   i=$((i + 1))
 done

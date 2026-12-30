@@ -26,7 +26,8 @@ Run them in the project folder (with `sudo` if you installed that way).
 | Start again | `docker compose up -d` |
 | See the log | `docker compose logs -f straja` |
 | Check the token and the folders | `docker compose run --rm straja doctor` |
-| Update | `git pull`, then `./setup.sh` |
+
+To update, go to the folder that contains `straja-main` and run the three commands from the README again. Your token and settings stay.
 
 Never run two copies of the bot with the same token: Telegram gives messages to only one of them.
 

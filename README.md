@@ -28,8 +28,8 @@ You need a computer, server or NAS that stays on, with [Docker](https://www.dock
 **2. Run this** in Terminal:
 
 ```sh
-git clone https://github.com/morcatt/straja.git
-cd straja
+curl -L https://github.com/morcatt/straja/archive/refs/heads/main.tar.gz | tar xz
+cd straja-main
 ./setup.sh
 ```
 

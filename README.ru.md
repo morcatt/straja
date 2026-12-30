@@ -28,8 +28,8 @@
 **2. Выполните** в Терминале:
 
 ```sh
-git clone https://github.com/morcatt/straja.git
-cd straja
+curl -L https://github.com/morcatt/straja/archive/refs/heads/main.tar.gz | tar xz
+cd straja-main
 ./setup.sh
 ```
 
