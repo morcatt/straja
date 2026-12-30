@@ -327,7 +327,7 @@ export async function createApp(opts: AppOptions): Promise<App> {
     }
     const journal = journalFor(chatId);
     if (journal === null) {
-      lines.push(translate(lang, 'setup.journal_none'));
+      lines.push(translate(lang, 'chat.journal_line', { journal: translate(lang, 'setup.journal_none') }));
     } else {
       try {
         const j = (await bot.api.getChatMember(journal, me.id)) as unknown as { status?: string };
