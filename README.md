@@ -1,10 +1,17 @@
-# Straja
+<p align="center"><img src="docs/banner.en.jpg" width="100%" alt="Straja: anti-spam bot for Telegram groups. A black character shaped like a speech bubble holds a blue shield against a red message that says 300%"></p>
 
-An anti-spam bot for Telegram groups. You run it yourself, on your own computer, server or NAS.
+[Install](#install-about-10-minutes) · [Limits](#limits) · [Admin guide (Russian)](docs/ADMIN_GUIDE.ru.md) · [Русский](README.ru.md)
 
-It removes spam, tells people why, and reports everything to a private chat that only you see. Any mistake can be undone with one button.
+You run the bot yourself, on your own computer, server or NAS. It removes spam, tells people why, and reports everything to a private chat that only you see.
 
-[На русском](README.ru.md)
+## What it looks like
+
+<p align="center">
+<img src="docs/demo-group.en.png" width="400" alt="Example in a group: two people talk about an update, Straja tells Igor that his message was removed, with the buttons Why? and This is a mistake">
+<img src="docs/demo-reports.en.png" width="400" alt="Example in the reports chat: spam deleted, member muted, with the reason, the text and the buttons Not spam: undo and Spam: keep it">
+</p>
+
+An example with made-up people; the replies and buttons are the bot's real texts.
 
 ## What it does
 
