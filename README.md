@@ -63,6 +63,6 @@ The text of messages is not saved on your server. A deleted message is shown onl
 
 ## Licence
 
-Required Notice: Copyright 2026 Straja contributors
+Required Notice: Copyright 2026 morcatt (https://github.com/morcatt)
 
 Free to use, change and share for any noncommercial purpose, under [PolyForm Noncommercial 1.0.0](LICENSE.md). Selling it is not allowed. The source is available, but this is not "open source" in the OSI sense.

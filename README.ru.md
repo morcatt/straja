@@ -63,6 +63,6 @@ cd straja
 
 ## Лицензия
 
-Required Notice: Copyright 2026 Straja contributors
+Required Notice: Copyright 2026 morcatt (https://github.com/morcatt)
 
 Можно бесплатно использовать, менять и распространять в любых некоммерческих целях: [PolyForm Noncommercial 1.0.0](LICENSE.md). Продавать нельзя. Код открыт для чтения, но это не «open source» в определении OSI.
