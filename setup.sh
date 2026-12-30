@@ -2,25 +2,27 @@
 # Straja: one-step setup for people who are not technical.
 # It checks Docker, asks for the bot token (the typing is hidden), starts the bot,
 # and gives the link for the next step. Run it from the project folder:  ./setup.sh
-# It speaks Russian when the system does; otherwise English.
+# The first question is the language: Russian or English.
 
 set -eu
 cd "$(dirname "$0")"
 
 trap 'stty echo 2>/dev/null || true' EXIT INT TERM
 
-system_lang="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
-if [ "$(uname -s)" = Darwin ]; then
-  # A Mac's Terminal often reports English whatever the system language is.
-  system_lang=$(defaults read -g AppleLocale 2>/dev/null || printf '%s' "$system_lang")
-fi
+# 0. Language. Asked, not guessed: a NAS reports English whatever its owner speaks.
+lang=""
+while [ -z "$lang" ]; do
+  printf '\nВыберите язык / Choose a language\n  1 - Русский\n  2 - English\n> '
+  if ! read -r answer; then lang=en; break; fi
+  case "$answer" in
+    1|ru|RU) lang=ru ;;
+    2|en|EN) lang=en ;;
+  esac
+done
 
 # say "English" "Russian"
 say() {
-  case "$system_lang" in
-    ru*) printf '%s\n' "${2:-$1}" ;;
-    *) printf '%s\n' "$1" ;;
-  esac
+  if [ "$lang" = ru ]; then printf '%s\n' "${2:-$1}"; else printf '%s\n' "$1"; fi
 }
 line() { printf '\n'; }
 

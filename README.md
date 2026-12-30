@@ -33,7 +33,7 @@ cd straja-main
 ./setup.sh
 ```
 
-It asks for the token and starts the bot. If Docker needs admin rights (many servers and NAS), use `sudo ./setup.sh`.
+It asks for the language (Russian or English) and the token, then starts the bot. If Docker needs admin rights (many servers and NAS), use `sudo ./setup.sh`.
 
 **3. Open the link** it shows and press **Start**. The bot guides you from there, with buttons:
 
