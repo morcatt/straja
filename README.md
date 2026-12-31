@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/banner.en.jpg" width="100%" alt="Straja: anti-spam bot for Telegram groups. A black character shaped like a speech bubble holds a blue shield against a red message that says 300%"></p>
 
-[Install](#install-about-10-minutes) · [Commands](#commands) · [Limits](#limits) · [Admin guide (Russian)](docs/ADMIN_GUIDE.ru.md) · [Русский](README.ru.md)
+[Install](#install-about-10-minutes) · [**What's next**](#whats-next) · [Commands](#commands) · [Limits](#limits) · [Admin guide (Russian)](docs/ADMIN_GUIDE.ru.md) · [Русский](README.ru.md)
 
 You run the bot yourself, on your own computer, server or NAS. It removes spam, tells people why, and reports everything to a private chat that only you see.
 
@@ -63,6 +63,36 @@ A newcomer's name is checked again when they write, because it can be changed af
 - **You** press "Not spam: undo" under the report. The bot lifts the mute or ban and puts the text back in the group. After a ban, the person comes back on their own through the group link.
 - **The member** sees two buttons under the notice: "Why?" and "This is a mistake". The second one asks you to check.
 - **A banned newcomer** can open the bot in private, press Start and ask for a check.
+
+## What's next
+
+Straja is growing. Here is what is ready, what is being built now and what comes after.
+
+**✅ Just added**
+
+- **New rules, checked on 132,149 messages from a real group.** The old rules would have deleted 14 ordinary messages there. The new ones delete none of those 14.
+- **New kinds of spam:** free VPN ads, VPN bots, "120 dollars a day" offers.
+- **Names are checked at the door,** before the person writes anything.
+
+**🔨 In progress**
+
+- **Fresh spam, every few days.** Real ads that got past the rules become new rules.
+- **A menu of commands** right in Telegram, so nobody has to remember them.
+- **The first numbered release,** with a clear list of changes for each update.
+
+**🚀 Coming after that**
+
+- **Known spammers stopped at the door.** Optional: the bot compares newcomers with a public list of spam accounts. The list is copied to your server, so your members' IDs are not sent anywhere.
+- **The same ad from many accounts:** once you confirm an ad is spam, close copies of it are caught too.
+- **Raids:** many accounts joining within a few minutes.
+- **Spam inside pictures:** reading the text on an image.
+- **Forwarded ads and posts written as a channel,** including the buttons under them.
+- **A simple question at the entrance** for newcomers, before their first message.
+- **A weekly summary:** what was removed, what was undone, what to adjust.
+
+The order can change: real spam decides what is most urgent.
+
+**Did an ad get through, or was a good message removed?** [Report it here](https://github.com/morcatt/straja/issues/new) and paste the text, without names or phone numbers. It helps make the next rules better.
 
 ## Install (about 10 minutes)
 
