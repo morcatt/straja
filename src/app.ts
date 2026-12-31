@@ -430,19 +430,20 @@ export async function createApp(opts: AppOptions): Promise<App> {
       later(secondOpinion(raw.chat.id, incoming.userId, raw.message_id, incoming.text));
     }
     if (fresh && !isEdit && incoming.text.trimStart().startsWith('/')) {
-      const reply = raw.reply_to_message?.from ? { messageId: raw.reply_to_message.message_id, userId: raw.reply_to_message.from.id, isBot: raw.reply_to_message.from.is_bot === true, userName: displayName(raw.reply_to_message.from) } : undefined;
+      const reply = raw.reply_to_message?.from ? { messageId: raw.reply_to_message.message_id, userId: raw.reply_to_message.from.id, isBot: raw.reply_to_message.from.is_bot === true, userName: displayName(raw.reply_to_message.from), text: raw.reply_to_message.text ?? raw.reply_to_message.caption } : undefined;
       // An admin's /spam on a message is a label: that message was spam.
       if (incoming.senderIsPrivileged && parseCommand(incoming.text, me.username) === 'spam') {
         learn(raw.reply_to_message?.text ?? raw.reply_to_message?.caption, 'spam');
       }
       intents.push(
         ...groupCommand(
-          { chatId: raw.chat.id, fromId: incoming.userId, isAdmin: incoming.senderIsPrivileged, text: incoming.text, reply, botUsername: me.username, messageId: raw.message_id },
+          { chatId: raw.chat.id, fromId: incoming.userId, fromName: incoming.userName, isAdmin: incoming.senderIsPrivileged, text: incoming.text, reply, botUsername: me.username, messageId: raw.message_id },
           {
             store,
             t,
             rules: (chat) => store.getMeta(`rules:${chat}`),
             now,
+            hasJournal: (chat) => journalFor(chat) !== null,
             customWords: customWordsOf,
             setCustomWords: (chat, words) => {
               store.putMeta(wordsKey(chat), JSON.stringify(words));

@@ -7,7 +7,7 @@ function deps(initial: string[] = []) {
     store: { putMeta: () => undefined } as never,
     t: (_c, key, vars) => `${key}${vars ? JSON.stringify(vars) : ''}`,
     rules: () => undefined,
-    now: () => 0,
+    now: () => 0, hasJournal: () => true,
     customWords: () => state.words,
     setCustomWords: (_c, words) => {
       state.words = words;
@@ -150,5 +150,22 @@ describe('/skipword switches one built-in word off for this group', () => {
     groupCommand(input('/skipword price'), d);
     groupCommand(input('/unskipword price'), d);
     expect(state.skip).toEqual([]);
+  });
+});
+
+describe('/report', () => {
+  const report = (chatId: number, text?: string): string => {
+    const out = groupCommand({ chatId, fromId: 9, fromName: 'Ann', isAdmin: false, text: '/report', reply: { messageId: 42, userId: 555, userName: 'Bob', text } }, deps().d);
+    const j = out.find((i) => i.kind === 'journal');
+    return j?.kind === 'journal' ? j.text : '';
+  };
+
+  it('links to the message in a supergroup; an ordinary group has no such links', () => {
+    expect(report(-1001234567890, 'x')).toContain('https://t.me/c/1234567890/42');
+    expect(report(-4567, 'x')).not.toContain('t.me');
+  });
+
+  it('says so when the message has no text', () => {
+    expect(report(-1001234567890)).toContain('journal.report_no_text');
   });
 });

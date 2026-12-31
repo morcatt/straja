@@ -1,7 +1,7 @@
 // Commands used inside the group (PROMPT.md 4.5). Pure: returns intents for the executor.
 // Admin-only commands are checked against the admin list the app already has.
 
-import { nameOkKey, NEXT_NAME } from './pipeline.js';
+import { MAX_JOURNAL_TEXT, nameOkKey, NEXT_NAME } from './pipeline.js';
 import { GROUP_COMMANDS, parseWords } from './admin.js';
 import type { Store } from './store.js';
 import type { Intent } from './types.js';
@@ -9,10 +9,11 @@ import type { Intent } from './types.js';
 export interface GroupCommandInput {
   chatId: number;
   fromId: number;
+  fromName?: string;
   isAdmin: boolean;
   text: string;
   /** The message this command replies to, if any. */
-  reply?: { messageId: number; userId: number; isBot?: boolean; userName?: string };
+  reply?: { messageId: number; userId: number; isBot?: boolean; userName?: string; text?: string };
   /** Bot username without "@": commands written for another bot are ignored. */
   botUsername?: string;
   /** The command message itself: admin commands are removed from the group so members do not see them. */
@@ -25,6 +26,8 @@ export interface GroupCommandDeps {
   /** Rules text for the group, if the admins have written one. */
   rules(chatId: number): string | undefined;
   now: () => number;
+  /** Is there a chat where the admins get reports about this group? */
+  hasJournal(chatId: number): boolean;
   /** This group's own words (read and write). */
   customWords(chatId: number): string[];
   setCustomWords(chatId: number, words: string[]): void;
@@ -86,6 +89,28 @@ export function groupCommand(input: GroupCommandInput, deps: GroupCommandDeps): 
 
 const chatId = (input: GroupCommandInput): number => input.chatId;
 
+const person = (id: number, name?: string): string => (name ? `${name} (id ${id})` : `id ${id}`);
+
+/** Opens the message for people who are in the group. Telegram has such links only for supergroups (ids that start with -100). */
+function messageLink(chatId: number, messageId: number): string | null {
+  const m = /^-100(\d+)$/.exec(String(chatId));
+  return m ? `https://t.me/c/${m[1]}/${messageId}` : null;
+}
+
+/** A member's report, with everything an admin needs to decide without looking for the message. */
+function reportText(input: GroupCommandInput, reply: NonNullable<GroupCommandInput['reply']>, deps: GroupCommandDeps): string {
+  const id = input.chatId;
+  const link = messageLink(id, reply.messageId);
+  return [
+    deps.t(id, 'journal.report'),
+    deps.t(id, 'journal.where', { group: deps.wordList(id).title, message: reply.messageId }),
+    deps.t(id, 'journal.report_author', { who: person(reply.userId, reply.userName) }),
+    deps.t(id, 'journal.report_by', { who: person(input.fromId, input.fromName) }),
+    deps.t(id, 'journal.text', { text: reply.text ? reply.text.slice(0, MAX_JOURNAL_TEXT) : deps.t(id, 'journal.report_no_text') }),
+    ...(link ? [deps.t(id, 'journal.report_open', { link })] : []),
+  ].join('\n');
+}
+
 function runCommand(name: string, input: GroupCommandInput, deps: GroupCommandDeps): Intent[] {
   const { chatId, reply } = input;
   const say = (key: string, vars?: Record<string, string | number>): Intent => ({ kind: 'say', chatId, text: deps.t(chatId, key, vars) });
@@ -108,11 +133,10 @@ function runCommand(name: string, input: GroupCommandInput, deps: GroupCommandDe
       return [{ kind: 'say', chatId, text: text ?? deps.t(chatId, 'group.rules_empty') }];
     }
     case 'report': {
-      if (!reply) return [say('group.reply_needed')];
-      return [
-        { kind: 'journal', chatId, text: deps.t(chatId, 'journal.report', { chat: chatId, message: reply.messageId, user: reply.userId }) },
-        say('group.report_sent'),
-      ];
+      // Tapped in the "/" menu, the command is sent at once, without a reply: say how it is done.
+      if (!reply) return [say('group.report_how')];
+      if (!deps.hasJournal(chatId)) return [say('group.report_nowhere')];
+      return [{ kind: 'journal', chatId, text: reportText(input, reply, deps) }, say('group.report_sent')];
     }
     case 'warn': {
       // The member must see it, so it goes to the group; the admin gets the confirmation in private.
@@ -125,7 +149,7 @@ function runCommand(name: string, input: GroupCommandInput, deps: GroupCommandDe
       return [
         { kind: 'delete', chatId, messageId: reply.messageId },
         { kind: 'ban', chatId, userId: reply.userId },
-        { kind: 'journal', chatId, text: deps.t(chatId, 'journal.admin_spam', { admin: input.fromId, user: reply.userId, message: reply.messageId }) },
+        { kind: 'journal', chatId, text: deps.t(chatId, 'journal.admin_spam', { admin: person(input.fromId, input.fromName), user: person(reply.userId, reply.userName), message: reply.messageId }) },
         say('group.spam_done'),
       ];
     case 'mute': {

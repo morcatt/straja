@@ -231,7 +231,7 @@ function hardCost(action: Action): boolean {
 }
 
 /** Telegram allows 4096 characters per message. "Undo" puts back what is here, so it must not be cut short. */
-const MAX_JOURNAL_TEXT = 3000;
+export const MAX_JOURNAL_TEXT = 3000;
 
 /** A rule's explanation in the group's language; the id itself if there is no text for it. */
 export function ruleText(t: Translate, chatId: number, ruleId: string): string {

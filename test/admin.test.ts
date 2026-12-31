@@ -414,7 +414,31 @@ describe('group commands (PROMPT.md 4.5)', () => {
     api.reset();
     await send(app, groupText(9, '/report', { reply: { messageId: 42, userId: 555 } }) as never);
     const toJournal = api.of('sendMessage').filter((c) => c.params['chat_id'] === JOURNAL);
-    expect(String(toJournal[0]!.params['text'])).toContain('message 42');
+    const text = String(toJournal[0]!.params['text']);
+    expect(text).toContain('message 42');
+    // Names and the message itself, not only numbers.
+    expect(text).toMatch(/Written by: .+ \(id 555\)/);
+    expect(text).toMatch(/Reported by: .+ \(id 9\)/);
+    expect(text).toContain('Text: x');
+  });
+
+  it('/report does not say the admins were told when there is no chat for reports', async () => {
+    await boot();
+    await send(app, privateForward(OWNER, GROUP) as never);
+    api.reset();
+    await send(app, groupText(9, '/report', { reply: { messageId: 42, userId: 555 } }) as never);
+    const texts = api.of('sendMessage').map((c) => String(c.params['text']));
+    expect(texts.join()).toMatch(/no chat for reports yet/);
+    expect(texts.join()).not.toMatch(/have been told/);
+  });
+
+  it('/report tapped in the menu, without a reply, explains how to report and sends no report', async () => {
+    await boot();
+    api.reset();
+    await send(app, groupText(9, '/report') as never);
+    const sent = api.of('sendMessage');
+    expect(sent.map((c) => c.params['chat_id'])).toEqual([GROUP]);
+    expect(String(sent[0]!.params['text'])).toMatch(/reply to it and send \/report/);
   });
 
   it('a command written for another bot is ignored', async () => {
