@@ -31,6 +31,9 @@ say "Straja setup" "Установка Straja"
 say "============"
 
 # 1. Docker must be installed and running.
+# Synology keeps it in /usr/local/bin, which is not searched when this is started directly through ssh.
+PATH="$PATH:/usr/local/bin"
+export PATH
 if ! command -v docker >/dev/null 2>&1; then
   line
   say "Docker is not installed." "Docker не установлен."
