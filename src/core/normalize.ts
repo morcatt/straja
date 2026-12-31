@@ -12,6 +12,9 @@ export interface NormalizedText {
   spaced: string;
   /** Word-level view of `skeleton`. */
   skeletonSpaced: string;
+  /** `spaced` and `skeletonSpaced` with stretched letters cut to one ("казинооо" -> "казино"). Same as those when nothing is stretched. */
+  squeezed: string;
+  skeletonSqueezed: string;
   /** True when one word mixes Latin and Cyrillic letters (a signal in itself). */
   mixedScript: boolean;
 }
@@ -47,12 +50,13 @@ function lowerNfkc(input: string): string {
   return input.normalize('NFKC').replace(INVISIBLE, '').toLowerCase();
 }
 
-function base(lower: string): string {
+/** `keep`: what a run of three or more identical letters becomes. Two keeps "касса" readable, one finds "казинооо". */
+function base(lower: string, keep: '$1$1' | '$1' = '$1$1'): string {
   let s = lower.replace(/й/g, J_PLACEHOLDER);
   s = s.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
   s = s.split(J_PLACEHOLDER).join('й');
   // "оооооо" -> "оо": long runs are used to dodge filters and carry no meaning.
-  s = s.replace(REPEATED_LETTER, '$1$1');
+  s = s.replace(REPEATED_LETTER, keep);
   // "v.p.n" -> "vpn", "в п н" -> "впн".
   s = s.replace(SPLIT_LETTERS, (m) => m.replace(SEPARATOR_ONLY, ''));
   return s;
@@ -84,12 +88,15 @@ export function normalize(input: string): NormalizedText {
   const lower = lowerNfkc(input);
   const text = base(lower);
   const skeleton = toSkeleton(text);
+  const single = base(lower, '$1');
   return {
     raw: lower,
     text,
     skeleton,
     spaced: toSpaced(text),
     skeletonSpaced: toSpaced(skeleton),
+    squeezed: toSpaced(single),
+    skeletonSqueezed: toSpaced(toSkeleton(single)),
     mixedScript: hasMixedScriptWord(text),
   };
 }

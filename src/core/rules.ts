@@ -198,15 +198,20 @@ type Matcher = (forms: NormalizedText) => boolean;
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// An abbreviation without vowels, such as "vpn" or "впн". No ordinary word is one of these with a letter
+// doubled, so "vpnn" and "ввпн" can safely count as the same word. "бал" and "балл" are different words.
+const ABBREVIATION = /^[bcdfghjklmnpqrstvwxzбвгджзйклмнпрстфхцчшщ]{3,}$/u;
+const wordPattern = (w: string): string => (ABBREVIATION.test(w) ? [...w].map((c) => `${c}+`).join('') : escapeRe(w));
+
 function compileWords(words: string[]): Matcher {
   // Words match whole tokens on the spaced form. Lookalike letters are handled by the skeleton: the word is
   // turned into its own skeleton too, or a Cyrillic word would never match there ("п0рн0" for "порно").
   const forms = words.map((w) => normalize(w));
   const tokens = (alts: string[]): RegExp =>
-    new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(alts)].filter((w) => w.length > 0).map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'u');
+    new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...new Set(alts)].filter((w) => w.length > 0).map(wordPattern).join('|')})(?![\\p{L}\\p{N}])`, 'u');
   const plain = tokens(forms.map((w) => w.spaced));
   const skeleton = tokens(forms.flatMap((w) => [w.spaced, w.skeletonSpaced]));
-  return (f) => plain.test(f.spaced) || skeleton.test(f.skeletonSpaced);
+  return (f) => plain.test(f.spaced) || skeleton.test(f.skeletonSpaced) || plain.test(f.squeezed) || skeleton.test(f.skeletonSqueezed);
 }
 
 function compileRegex(source: string, flags = ''): Matcher {

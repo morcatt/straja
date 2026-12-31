@@ -25,6 +25,11 @@ describe('normalize', () => {
     expect(normalize('a big cat').text).toBe('a big cat');
   });
 
+  it('also keeps a form with stretched letters cut to one', () => {
+    expect(normalize('казинооо').squeezed).toBe('казино');
+    expect(normalize('касса').squeezed).toBe('касса');
+  });
+
   it('collapses runs of 3+ identical letters to two', () => {
     expect(normalize('vpnnnnn').text).toBe('vpnn');
   });

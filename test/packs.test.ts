@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { normalize } from '../src/core/normalize.js';
-import { type RulePack, loadRulePack, validateRulePack } from '../src/core/rules.js';
+import { type RulePack, compileRule, loadRulePack, validateRulePack } from '../src/core/rules.js';
 
 const packPath = fileURLToPath(new URL('../packs/balanced.json', import.meta.url));
 const pack = JSON.parse(readFileSync(packPath, 'utf8')) as RulePack;
@@ -85,5 +85,26 @@ describe('validateRulePack', () => {
     p.rules[0]!.severity = 'ban' as never;
     p.rules[1]!.id = 'BAD ID';
     expect(() => loadRulePack(p)).toThrowError(/severity[\s\S]*rule id/);
+  });
+});
+
+describe('words written with extra letters', () => {
+  const has = (word: string, text: string): boolean =>
+    compileRule({ id: 'x', title: 'x', severity: 'clear', levels: ['new'], pattern: { type: 'words', words: [word] }, positives: [], negatives: [] }).matches(normalize(text));
+
+  it('finds an abbreviation with a doubled or stretched letter', () => {
+    for (const t of ['vpnn', 'VPNNNN', 'vvpn', 'v.p.n.n']) expect(has('vpn', t), t).toBe(true);
+    for (const t of ['ввпн', 'впнн', 'впннннн']) expect(has('впн', t), t).toBe(true);
+  });
+
+  it('finds an ordinary word with stretched letters', () => {
+    expect(has('казино', 'Лучшее казинооо')).toBe(true);
+    expect(has('порно', 'пооорно')).toBe(true);
+    expect(has('касса', 'касссса')).toBe(true);
+  });
+
+  it('does not mix up different words that differ by a doubled letter', () => {
+    expect(has('бал', 'набрал высокий балл')).toBe(false);
+    expect(has('vpn', 'openvpn vpns nvp')).toBe(false);
   });
 });
