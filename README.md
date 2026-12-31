@@ -73,11 +73,11 @@ Straja is growing. Here is what is ready, what is being built now and what comes
 - **New rules, checked on 132,149 messages from a real group.** The old rules would have deleted 14 ordinary messages there. The new ones delete none of those 14.
 - **New kinds of spam:** free VPN ads, VPN bots, "120 dollars a day" offers.
 - **Names are checked at the door,** before the person writes anything.
+- **A menu of commands** right in Telegram: type `/` and pick one.
 
 **🔨 In progress**
 
 - **Fresh spam, every few days.** Real ads that got past the rules become new rules.
-- **A menu of commands** right in Telegram, so nobody has to remember them.
 - **The first numbered release,** with a clear list of changes for each update.
 
 **🚀 Coming after that**
@@ -123,6 +123,8 @@ More detail, updates and problems: [installation guide](docs/INSTALL.md). For gr
 
 Commands are written in the group. The bot removes an admin's command from the group and answers in private. So each admin needs to open the bot once and press Start.
 
+**No need to remember them:** type `/` in the group and Telegram shows the list. Members see only their two commands, admins see all of theirs. In private, `/help` shows everything on one screen.
+
 **As a reply to someone's message (admins only)**
 
 | Command | What happens |
@@ -159,6 +161,7 @@ Commands are written in the group. The bot removes an admin's command from the g
 | Command | What happens |
 |---|---|
 | `/start` | In private with the bot: open the menu with buttons |
+| `/help` | In private with the bot: all commands on one screen. Works for every admin |
 | `/setup` | In the group: connect it, if the button did not work |
 | `/journal` | In the reports chat: connect it, if the button did not work |
 

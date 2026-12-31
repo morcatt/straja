@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, type App } from '../src/app.js';
+import { GROUP_COMMANDS } from '../src/bot/admin.js';
 import { loadRulePack, type RulePack } from '../src/core/rules.js';
 import { MemoryStore } from '../src/bot/store.js';
 import { FakeBotApi } from './fakes/bot-api-server.js';
@@ -745,5 +746,102 @@ describe('first start through the group picker', () => {
     expect(store.getMeta('custom_words:-1001')).toBe('["слово"]');
     expect(store.getMeta('managed_chats')).toBe('[-1001]');
     expect(store.getMeta(`selected:${OWNER}`)).toBe('-1001');
+  });
+});
+
+describe('the "/" menu and the Commands screen', () => {
+  type Menu = { commands: Array<{ command: string; description: string }>; scope: { type: string }; language_code?: string };
+  const menus = (): Menu[] => api.of('setMyCommands').map((c) => c.params as unknown as Menu);
+  const names = (scope: string, lang?: string): string[] =>
+    menus().find((m) => m.scope.type === scope && m.language_code === lang)?.commands.map((c) => c.command) ?? [];
+
+  it('members see only their commands, admins see all of them, in both languages', async () => {
+    await boot();
+    await app.drain();
+    for (const lang of [undefined, 'en', 'ru']) {
+      expect(names('all_group_chats', lang)).toEqual(['report', 'rules']);
+      expect(names('all_chat_administrators', lang)).toEqual([
+        'spam', 'warn', 'mute', 'unmute', 'ban', 'unban', 'trust', 'kw', 'unkw', 'words', 'skipword', 'unskipword', 'report', 'rules',
+      ]);
+      expect(names('all_private_chats', lang)).toEqual(['start', 'help']);
+    }
+  });
+
+  it('every description exists and fits what Telegram accepts', async () => {
+    await boot();
+    await app.drain();
+    for (const c of menus().flatMap((m) => m.commands)) {
+      expect(c.command).toMatch(/^[a-z0-9_]{1,32}$/);
+      expect(c.description).not.toMatch(/cmd\.|\{/);
+      expect(c.description.length).toBeGreaterThan(0);
+      expect(c.description.length).toBeLessThanOrEqual(256);
+    }
+  });
+
+  it('every command in the menu is one the group understands', async () => {
+    for (const command of [...GROUP_COMMANDS.reply, ...GROUP_COMMANDS.words, ...GROUP_COMMANDS.everyone]) {
+      await boot();
+      api.reset();
+      api.admins.set(GROUP, [OWNER]);
+      await send(app, groupText(OWNER, `/${command}`));
+      expect(api.of('sendMessage').length, command).toBeGreaterThan(0);
+    }
+  });
+
+  it('a restart sends nothing again; a refusal is tried again at the next start and stops nothing', async () => {
+    const store = new MemoryStore();
+    const start = async (): Promise<App> => {
+      const a = await createApp({
+        botToken: TOKEN, apiRoot: api.apiRoot, store, rules, journalChatId: null, allowUserIds: [], allowDomains: [], activeChatIds: [], ownerId: OWNER,
+        defaults: { mode: 'observe', newcomerMessages: 5, muteSecondsShort: 600 }, sleep: async () => {}, log: () => {},
+      });
+      await a.drain();
+      return a;
+    };
+    api.failures.push({ method: 'setMyCommands', status: 400, body: { description: 'Bad Request' } });
+    const first = await start();
+    await send(first, privateText(OWNER, '/help'));
+    expect(String(lastPanel(OWNER).params['text'])).toContain('/spam');
+    api.reset();
+    await start();
+    expect(api.of('setMyCommands')).toHaveLength(9);
+    api.reset();
+    await start();
+    expect(api.of('setMyCommands')).toEqual([]);
+  });
+
+  it('when the owner picks Russian, people with another language see the menu in Russian', async () => {
+    await boot();
+    await app.drain();
+    api.reset();
+    await send(app, press(OWNER, 'first:ru'));
+    const other = menus().find((m) => m.scope.type === 'all_group_chats' && m.language_code === undefined);
+    expect(other?.commands.map((c) => c.description)).toContain('Показать правила группы');
+  });
+
+  it('/help lists every command; only the owner sees the owner part', async () => {
+    await boot();
+    await send(app, privateText(OWNER, '/help'));
+    const forOwner = String(lastPanel(OWNER).params['text']);
+    for (const c of Object.values(GROUP_COMMANDS).flat()) expect(forOwner).toContain(`/${c} `);
+    expect(buttonsOf(lastPanel(OWNER))).toEqual(['menu']);
+    await send(app, privateText(777, '/help'));
+    const forAdmin = String(lastPanel(777).params['text']);
+    expect(forAdmin).toContain('/spam ');
+    expect(forAdmin).not.toContain('/setup');
+    expect(buttonsOf(lastPanel(777))).toEqual([]);
+  });
+
+  it('the menu has a Commands button, and a group command tapped in private says where it works', async () => {
+    await boot();
+    await send(app, privateForward(OWNER, GROUP));
+    await send(app, privateText(OWNER, '/start'));
+    expect(buttonsOf(lastPanel(OWNER))).toContain('help');
+    await send(app, press(OWNER, 'help'));
+    expect(String(lastPanel(OWNER).params['text'])).toContain('/spam ');
+    // The bot is waiting for a word: a tapped command must not be taken as that word.
+    await send(app, press(OWNER, 'w'));
+    await send(app, privateText(OWNER, '/spam'));
+    expect(String(lastPanel(OWNER).params['text'])).toContain('works in the group');
   });
 });

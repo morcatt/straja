@@ -73,6 +73,8 @@ function join(userId: number, chatId = GROUP) {
 
 let api: FakeBotApi;
 let app: App;
+/** What the bot did, without what it sends at every start: who it is, the admin list, the "/" menu. */
+const afterStart = () => api.calls.filter((c) => !['getMe', 'getChatAdministrators', 'setMyCommands'].includes(c.method));
 let logs: Array<[string, Record<string, unknown>]>;
 
 async function boot(opts: { store?: MemoryStore | ReturnType<typeof openStore>; active?: boolean } = {}): Promise<void> {
@@ -176,7 +178,7 @@ describe('duplicate delivery', () => {
       await boot({ store: s2 });
       await send(app, u as never);
       // Only read calls are allowed (admin list); no action may be repeated.
-      expect(api.calls.filter((c) => c.method !== 'getMe' && c.method !== 'getChatAdministrators')).toEqual([]);
+      expect(afterStart()).toEqual([]);
       s2.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -189,7 +191,7 @@ describe('exemptions (invariant 2)', () => {
     api.admins.set(GROUP, [7]);
     await boot();
     await send(app, message(7, SPAM) as never);
-    expect(api.calls.filter((c) => c.method !== 'getChatAdministrators' && c.method !== 'getMe')).toEqual([]);
+    expect(afterStart()).toEqual([]);
   });
 
   it('an anonymous admin posting spam is left alone', async () => {
@@ -265,7 +267,7 @@ describe('invariant 5 on the real bot', () => {
     await boot();
     for (let i = 0; i < 200; i++) await send(app, join(1000 + i) as never);
     // Joining causes no Telegram actions at all.
-    expect(api.calls.filter((c) => c.method !== 'getMe' && c.method !== 'getChatAdministrators')).toEqual([]);
+    expect(afterStart()).toEqual([]);
     for (let i = 0; i < 15; i++) await send(app, message(1000 + i, SPAM) as never);
     expect(app.env.store.getChat(GROUP)?.mode).toBe('active');
   });

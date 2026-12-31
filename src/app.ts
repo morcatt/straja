@@ -1,13 +1,13 @@
 // Builds the bot: grammY wired to the pure pipeline, the admin panel, group commands and the
 // journal buttons. Used by main.ts (real Telegram) and by the scenario tests (fake Bot API via `apiRoot`).
 
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Bot } from 'grammy';
 import { redact } from './config.js';
 import { compileRule, loadRulePack, type CompiledRule, type Level, type Pattern, type RuleFile } from './core/rules.js';
 import { evaluate } from './core/verdict.js';
 import { displayName, namePartsOf, type TgMessage, type TgUser, toIncoming } from './bot/adapter.js';
-import { addManaged, createAdmin, langOf, managedChats, moveChatSettings, ownerLang, START_JOURNAL, START_SETUP, titleOf, type AdminInput, type AdminOutcome, type Keyboard } from './bot/admin.js';
+import { addManaged, commandMenus, createAdmin, langOf, managedChats, moveChatSettings, ownerLang, START_JOURNAL, START_SETUP, titleOf, type AdminInput, type AdminOutcome, type Keyboard } from './bot/admin.js';
 import { describeRefusal, execute, undoButtons } from './bot/executor.js';
 import { groupCommand, parseCommand } from './bot/group-commands.js';
 import { NaiveBayes, type Label } from './core/classifier.js';
@@ -265,6 +265,24 @@ export async function createApp(opts: AppOptions): Promise<App> {
   }
   // Warm the cache for the chats that are already active, so their first message is not slowed down.
   for (const chatId of opts.activeChatIds) later(readAdmins(chatId).then(() => undefined));
+
+  // ---- the "/" menu in Telegram ---------------------------------------------------
+  /** Tells Telegram which commands to show. Only when they changed, so a restart sends nothing. Never blocks the bot. */
+  async function registerCommands(): Promise<void> {
+    const menus = commandMenus(ownerLang(store) ?? 'en');
+    const mark = createHash('sha256').update(JSON.stringify(menus)).digest('hex');
+    if (store.getMeta('command_menu') === mark) return;
+    try {
+      for (const { scope, language_code, commands } of menus) {
+        await bot.api.setMyCommands(commands, { scope: { type: scope }, ...(language_code ? { language_code } : {}) });
+      }
+      store.putMeta('command_menu', mark);
+    } catch (e) {
+      // Not saved as done: the next start tries again. The commands work without the menu.
+      safeLog('command_menu_failed', { error: redact(String((e as Error).message), opts.botToken) });
+    }
+  }
+  later(registerCommands());
 
   // Where the messages of one undo record are: the journal entry, its appeal, and the notice in the group.
   // Only ids are kept, never text. Used to take the buttons away once an admin has decided.
@@ -732,6 +750,8 @@ export async function createApp(opts: AppOptions): Promise<App> {
       const selected = Number(store.getMeta(`selected:${cb.from.id}`) ?? NaN);
       if (Number.isFinite(selected)) later(checkSetup(cb.from.id, selected));
     }
+    // The owner picked the language: people whose Telegram is in neither language see the menu in it.
+    if (data.startsWith('first:') && cb.from.id === ownerId()) later(registerCommands());
     if (outcome.answer) {
       try {
         await bot.api.answerCallbackQuery(cb.id, { text: outcome.answer.text, show_alert: outcome.answer.alert });

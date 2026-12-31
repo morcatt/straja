@@ -2,7 +2,7 @@
 // Admin-only commands are checked against the admin list the app already has.
 
 import { nameOkKey, NEXT_NAME } from './pipeline.js';
-import { parseWords } from './admin.js';
+import { GROUP_COMMANDS, parseWords } from './admin.js';
 import type { Store } from './store.js';
 import type { Intent } from './types.js';
 
@@ -36,8 +36,8 @@ export interface GroupCommandDeps {
   builtInWords(): string[];
 }
 
-const ADMIN_ONLY = new Set(['spam', 'warn', 'mute', 'unmute', 'ban', 'unban', 'trust', 'kw', 'unkw', 'words', 'skipword', 'unskipword']);
-const EVERYONE = new Set(['rules', 'report']);
+const ADMIN_ONLY: ReadonlySet<string> = new Set([...GROUP_COMMANDS.reply, ...GROUP_COMMANDS.words]);
+const EVERYONE: ReadonlySet<string> = new Set(GROUP_COMMANDS.everyone);
 const MUTE_SECONDS = 3600;
 
 /**

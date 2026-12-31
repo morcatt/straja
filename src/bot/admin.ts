@@ -4,7 +4,7 @@
 import { type CompiledRule, type Level, compileRule } from '../core/rules.js';
 import { normalize } from '../core/normalize.js';
 import type { Verdict } from '../core/verdict.js';
-import { isLang, t, type Lang } from '../i18n.js';
+import { LANGS, isLang, t, type Lang } from '../i18n.js';
 import type { Store } from './store.js';
 import type { ChatSettings } from './types.js';
 
@@ -69,6 +69,50 @@ interface State {
 }
 
 const CHAT_PREFIX = 'g:';
+
+/**
+ * Every command people can write in a group. The one list behind what the bot accepts, Telegram's "/" menu
+ * and the "Commands" screen. Descriptions are in i18n.ts as `cmd.<name>`.
+ */
+export const GROUP_COMMANDS = {
+  /** Admins, as a reply to somebody's message. */
+  reply: ['spam', 'warn', 'mute', 'unmute', 'ban', 'unban', 'trust'],
+  /** Admins, about the words of the group. */
+  words: ['kw', 'unkw', 'words', 'skipword', 'unskipword'],
+  /** Everybody in the group. */
+  everyone: ['report', 'rules'],
+  /** Only the owner. Not in the "/" menu: the buttons do the same, these are for when a button did not work. */
+  owner: ['setup', 'journal'],
+} as const;
+const NEEDS_WORD: ReadonlySet<string> = new Set(['kw', 'unkw', 'skipword', 'unskipword']);
+const NEEDS_REPLY: ReadonlySet<string> = new Set([...GROUP_COMMANDS.reply, 'report']);
+const WRITTEN_IN_GROUP: ReadonlySet<string> = new Set(Object.values(GROUP_COMMANDS).flat());
+
+export interface CommandMenu {
+  scope: 'all_private_chats' | 'all_group_chats' | 'all_chat_administrators';
+  /** Absent: for everyone whose Telegram is in a language the bot does not speak. */
+  language_code?: Lang;
+  commands: Array<{ command: string; description: string }>;
+}
+
+/** What Telegram shows after "/": members see only their commands, admins see theirs too. */
+export function commandMenus(fallback: Lang): CommandMenu[] {
+  const forLang = (lang: Lang, language_code?: Lang): CommandMenu[] => {
+    const list = (names: readonly string[]): CommandMenu['commands'] =>
+      names.map((command) => {
+        const what = t(lang, `cmd.${command}`);
+        return { command, description: NEEDS_REPLY.has(command) ? t(lang, 'cmd.as_reply', { what }) : what };
+      });
+    const { reply, words, everyone } = GROUP_COMMANDS;
+    const base = language_code === undefined ? {} : { language_code };
+    return [
+      { scope: 'all_private_chats', ...base, commands: list(['start', 'help']) },
+      { scope: 'all_group_chats', ...base, commands: list(everyone) },
+      { scope: 'all_chat_administrators', ...base, commands: list([...reply, ...words, ...everyone]) },
+    ];
+  };
+  return [...forLang(fallback), ...LANGS.flatMap((lang) => forLang(lang, lang))];
+}
 
 export function langOf(store: Store, chatId: number): Lang {
   const v = store.getMeta(`lang:${chatId}`) ?? 'en';
@@ -212,6 +256,22 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
     keyboard: [[{ text: 'Русский', data: 'first:ru' }, { text: 'English', data: 'first:en' }]],
   });
 
+  /** All commands, grouped by who can use them. The owner also sees their own. */
+  const commandsScreen = (lang: Lang, isOwner: boolean): AdminReply => {
+    const block = (title: string, names: readonly string[]): string =>
+      [t(lang, title), ...names.map((n) => `/${n}${NEEDS_WORD.has(n) ? ` ${t(lang, 'help.word')}` : ''} — ${t(lang, `cmd.${n}`)}`)].join('\n');
+    return {
+      text: [
+        t(lang, 'help.intro'),
+        block('help.reply', GROUP_COMMANDS.reply),
+        block('help.words', GROUP_COMMANDS.words),
+        block('help.everyone', GROUP_COMMANDS.everyone),
+        ...(isOwner ? [block('help.owner', GROUP_COMMANDS.owner)] : []),
+      ].join('\n\n'),
+      ...(isOwner ? { keyboard: [[{ text: t(lang, 'chat.back'), data: 'menu' }]] } : {}),
+    };
+  };
+
   /** What each group is doing now, then one button per thing the owner can do. */
   const menu = (lang: Lang): AdminReply => {
     const groups = managedChats(deps.store);
@@ -235,6 +295,7 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
         [{ text: t(lang, 'menu.words'), data: 'w' }],
         test,
         [{ text: t(lang, 'menu.setup_more'), data: 'setup' }],
+        [{ text: t(lang, 'menu.commands'), data: 'help' }],
       ],
     };
   };
@@ -383,6 +444,10 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
       s.awaiting = undefined;
       return ok([howToConnect(ui)]);
     }
+    if (data === 'help') {
+      s.awaiting = undefined;
+      return ok([commandsScreen(ui, true)]);
+    }
     if (data === 'groups') {
       const list = managedChats(deps.store);
       if (list.length === 0) return ok([howToConnect(ui)]);
@@ -502,6 +567,16 @@ export function createAdmin(deps: AdminDeps): (input: AdminInput) => AdminOutcom
       // Both languages: the bot does not know which one the reader uses.
       const claim = deps.ownerId() === null ? `\n\n${t(lang, 'menu.claim_needed')}` : '';
       return { replies: [{ text: `${t('en', 'welcome.intro')}\n\n${t('ru', 'welcome.intro')}${claim}` }] };
+    }
+    if (input.kind === 'text') {
+      const typed = /^\/([a-z]+)$/i.exec(input.text.trim())?.[1]?.toLowerCase();
+      if (typed === 'help') {
+        const isOwner = deps.ownerId() === input.userId;
+        if (isOwner) stateOf(input.userId).awaiting = undefined;
+        return { replies: [commandsScreen(lang, isOwner)] };
+      }
+      // Tapped in the list above, or typed here by mistake: say where it works instead of doing nothing.
+      if (typed !== undefined && WRITTEN_IN_GROUP.has(typed)) return { replies: [{ text: t(lang, 'help.in_group', { command: `/${typed}` }) }] };
     }
     if (input.kind === 'journal_here') {
       if (deps.ownerId() !== input.userId) return { replies: [{ text: t(lang, 'menu.not_owner') }] };
