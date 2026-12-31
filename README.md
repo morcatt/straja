@@ -37,14 +37,16 @@ An example with made-up people; the replies and buttons are the bot's real texts
 | Kind of spam | Example | Someone new | A regular member |
 |---|---|---|---|
 | Selling VPN and proxies | "Best VPN deal today, promo code FAST50, dm me" | Ban | Mute |
+| Free VPN ads | "Best VPN for your phone, free forever" | Ban | Mute |
+| Promised daily pay | "Earn 200$ per day from your phone" | Ban | Mute |
 | Promised percentages | "Earn 15% per week with us" | Ban | Mute |
 | Guaranteed profit | "Guaranteed returns, invest today" | Ban | Mute |
 | Casinos and betting | "Best casino bonus" | Ban | Mute |
 | Porn ads | "Free porn, click here" | Ban | Mute |
 | Your own words | `/kw word` | Ban | Mute |
-| Asks to write in private | "PM me for details" | Ban | Nothing |
+| Calls to private chat about work or income | "PM me for details, legit income" | Ban | Nothing |
 | Easy money | "Easy money from home" | Short mute, you decide | Nothing |
-| Any link | "Look: `https://example.com`" | Short mute, you decide | Nothing |
+| A link with a call to click or join | "Join us: `https://example.com`" | Short mute, you decide | Nothing |
 
 With a ban or a mute for obvious spam, the message is deleted. With a short mute where you decide, it stays in the group. Ordinary technical talk ("How do I set up VPN on Synology?") is left alone.
 

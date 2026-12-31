@@ -15,11 +15,12 @@
           {
             "type": "words",
             "words": [
-              "продам", "продаю", "продажа", "цена", "стоимость", "купить", "купи",
-              "скидка", "скидки", "промокод", "promo", "promo code", "price", "buy", "sale",
-              "пишите в лс", "напишите в лс", "пиши в лс", "в лс", "write me", "dm me"
+              "продам", "продаю", "продажа", "промокод", "promo", "promo code", "for sale",
+              "купить недорого", "купить дешево", "купить со скидкой", "купить в лс",
+              "пишите в лс", "напишите в лс", "пиши в лс", "write me", "dm me"
             ]
-          }
+          },
+          { "type": "regex", "source": "^[\\s\\S]{1,600}$" }
         ]
       },
       "positives": [
@@ -30,7 +31,60 @@
       "negatives": [
         { "text": "Поднял WireGuard на DS218, VPN через Tailscale работает нормально" },
         { "text": "Если VPN не подключается, смотрите лог в /var/log, это не реклама" },
-        { "text": "Тот же прокси-сервер из гайда по Docker, ссылка на GitHub: https://github.com/example/proxy" }
+        { "text": "Тот же прокси-сервер из гайда по Docker, ссылка на GitHub: https://github.com/example/proxy" },
+        { "text": "Подскажите недорогой VPN, цена не важна" },
+        { "text": "Проще купить VPN со статическим адресом, чем просить его у провайдера" },
+        { "text": "Надо купить домен и настроить обратный прокси на 443 порт" },
+        { "text": "Через VPN скорость маленькая, данные для проверки скину в ЛС" }
+      ]
+    },
+    {
+      "id": "vpn_free",
+      "title": "Free VPN praised or handed out",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "where": "text",
+      "pattern": {
+        "type": "all_of",
+        "patterns": [
+          { "type": "words", "words": ["vpn", "впн", "прокси", "proxy", "вpн"] },
+          {
+            "type": "regex",
+            "source": "^(?![\\s\\S]*(\\?|посовет|подска|какой|какие|which|recommend))[\\s\\S]*(лучш(ий|его|ие)|топов|[ао]фиг|крут(ой|ого|ые)|супер|скинули|best|top)[^.!?\\n]{0,25}(vpn|впн|прокси|proxy)"
+          },
+          { "type": "regex", "source": "(беспла|раздач|раздаю|раздаем|(?<!\\p{L})free(?!\\p{L}))" }
+        ]
+      },
+      "positives": [
+        { "text": "Лучший впн, советую всем, еще и бесплатный!" },
+        { "text": "Друзья скинули крутой впн, полностью бесплатно, видео летает" },
+        { "text": "На праздники раздача топового VPN" },
+        { "text": "Best VPN for your phone, free forever" }
+      ],
+      "negatives": [
+        { "text": "Посоветуйте лучший бесплатный VPN для Synology" },
+        { "text": "Какой VPN сейчас лучший из бесплатных?" },
+        { "text": "Раздача интернета через VPN на роутере не работает" },
+        { "text": "Tailscale бесплатный, VPN поднимается за пять минут" }
+      ]
+    },
+    {
+      "id": "vpn_bot",
+      "title": "Sends people to a VPN bot",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "where": "text",
+      "pattern": {
+        "type": "regex",
+        "source": "(?<![a-z0-9_])[a-z0-9_]{0,30}(vpn|впн)[a-z0-9_]{0,20}(bot|бот)(?![\\p{L}\\p{N}_])"
+      },
+      "positives": [
+        { "text": "Мне помогло: наберите в поиске examplevpnbot, всё заработало" },
+        { "text": "Заходите в @fast_vpn_example_bot" }
+      ],
+      "negatives": [
+        { "text": "Бот отвечает только через VPN" },
+        { "text": "VPN bot protection в роутере включать?" }
       ]
     },
     {
@@ -39,8 +93,23 @@
       "severity": "clear",
       "levels": ["new"],
       "pattern": {
-        "type": "words",
-        "words": ["пишите в лс", "напишите в лс", "пиши в лс", "пишите в личку", "напишите в личку", "dm me", "pm me", "write me in dm"]
+        "type": "all_of",
+        "patterns": [
+          {
+            "type": "words",
+            "words": [
+              "пишите в лс", "напишите в лс", "пиши в лс", "пишите в личку", "напишите в личку", "пиши в личку", "пишите в личные",
+              "dm me", "pm me", "write me in dm"
+            ]
+          },
+          {
+            "type": "words",
+            "words": [
+              "работой", "работа на дому", "подработка", "подработку", "заработок", "заработать", "доход", "вакансия",
+              "income", "earn", "earnings", "profit", "easy money"
+            ]
+          }
+        ]
       },
       "positives": [
         { "text": "Напишите в лс, помогу с работой" },
@@ -48,7 +117,10 @@
       ],
       "negatives": [
         { "text": "Ответ в этом топике, в ЛС ничего нового не будет" },
-        { "text": "Посмотрите мануал по DSM, там всё описано" }
+        { "text": "Посмотрите мануал по DSM, там всё описано" },
+        { "text": "Продаю микросервер на 5 корзин, пишите в личку" },
+        { "text": "Ищу помощника для настройки, готов заплатить, пишите в ЛС" },
+        { "text": "Если не получилось восстановить, пишите в личку, расскажу, что помогло" }
       ]
     },
     {
@@ -58,15 +130,45 @@
       "levels": ["new"],
       "pattern": {
         "type": "words",
-        "words": ["лёгкий заработок", "легкий заработок", "работа на дому", "заработок без вложений", "easy money", "earn from home"]
+        "words": [
+          "лёгкий заработок", "легкий заработок", "работа на дому", "заработок без вложений", "easy money", "earn from home",
+          "требуются сотрудники", "требуется сотрудник", "требуются курьеры", "ищу ответственных", "открыта вакансия", "вакансия на удаленку",
+          "на полную удаленку", "полностью удаленку", "пишите плюс", "ставьте плюс"
+        ]
       },
       "positives": [
         { "text": "Лёгкий заработок с телефона, без вложений" },
-        { "text": "Easy money, earn from home every day" }
+        { "text": "Easy money, earn from home every day" },
+        { "text": "Требуются сотрудники на склад" },
+        { "text": "Ищу ответственных людей, свободный график, пишите плюс" }
       ],
       "negatives": [
         { "text": "Не получилось с ремонтом, Synology помог заменить диск" },
-        { "text": "Сколько стоит NAS с четырьмя дисками?" }
+        { "text": "Сколько стоит NAS с четырьмя дисками?" },
+        { "text": "Перешёл на удалёнку, теперь NAS нужен дома" },
+        { "text": "Поменял флешку, всё заработало" }
+      ]
+    },
+    {
+      "id": "income_offer",
+      "title": "Promises a sum of money per day or week",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "where": "text",
+      "pattern": {
+        "type": "regex",
+        "source": "(?<!\\p{L})(доход|зарабатыва|заработ(ок|ка|ать)|получа(ть|й)|ваканси|подработ|earn|income)[^?\\n]{0,60}?\\d\\s?(\\$|₽|€|р(?!\\p{L})|руб|долл|usd|dollars)[^?\\n]{0,8}?(в|за|per|a)\\s+(день|сутки|недел|смен|day|week)"
+      },
+      "positives": [
+        { "text": "Ежедневный доход до 90 долларов в день, первые результаты быстро" },
+        { "text": "Есть возможность получать от 50 000 ₽ в неделю" },
+        { "text": "Открыта вакансия, 100-200$ за день работы" },
+        { "text": "Earn 200$ per day from your phone" }
+      ],
+      "negatives": [
+        { "text": "Сервер получает питание, выходит 5 руб в день за электричество" },
+        { "text": "Аренда VPS стоит 300 руб в неделю" },
+        { "text": "Можно получать уведомления о каждом входе за день" }
       ]
     },
     {
@@ -144,9 +246,20 @@
       "title": "Casinos and betting",
       "severity": "clear",
       "levels": ["new", "member"],
+      "where": "text",
       "pattern": {
-        "type": "words",
-        "words": ["казино", "casino", "1xbet", "1win", "ставки на спорт", "betting"]
+        "type": "all_of",
+        "patterns": [
+          { "type": "words", "words": ["казино", "casino"] },
+          {
+            "type": "words",
+            "words": [
+              "бонус", "бонусы", "бонусом", "бонусами", "регистрация", "регистрируйся", "регистрируйтесь", "депозит", "слоты", "фриспины",
+              "выигрыш", "выиграй", "промокод", "онлайн", "играй", "играйте", "заходи", "заходите",
+              "bonus", "deposit", "slots", "free spins", "online", "sign up", "join", "win", "promo code"
+            ]
+          }
+        ]
       },
       "positives": [
         { "text": "Лучшее казино с бонусом, регистрация по ссылке" },
@@ -154,26 +267,74 @@
       ],
       "negatives": [
         { "text": "Скрипт для Plex на DS218, как настроить транскодинг?" },
-        { "text": "Ставлю Ubuntu на старый ноут, всё работает" }
+        { "text": "Ставлю Ubuntu на старый ноут, всё работает" },
+        { "text": "На том озере дорого: казино, яхты и прочее" }
+      ]
+    },
+    {
+      "id": "betting_brand",
+      "title": "Betting offices and sports bets",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "pattern": {
+        "type": "words",
+        "words": ["1xbet", "1win", "ставки на спорт", "betting"]
+      },
+      "positives": [
+        { "text": "Ставки на спорт каждый день, заходи" },
+        { "text": "1win, вход по ссылке" }
+      ],
+      "negatives": [
+        { "text": "Ставлю DSM на новый диск, спорт тут ни при чём" }
+      ]
+    },
+    {
+      "id": "casino_name",
+      "title": "A casino advertised in a person's name",
+      "severity": "clear",
+      "levels": ["new", "member"],
+      "where": "name",
+      "pattern": {
+        "type": "words",
+        "words": ["казино", "casino"]
+      },
+      "positives": [
+        { "text": "Казино бонус" },
+        { "text": "Casino_Online" }
+      ],
+      "negatives": [
+        { "text": "Кузьма Казинов" }
       ]
     },
     {
       "id": "new_link",
-      "title": "Newcomer posts a link (check by admins; links are normal for members)",
+      "title": "Newcomer posts a link with a call to click, join or win (check by admins)",
       "severity": "gray",
       "levels": ["new"],
       "where": "text",
       "pattern": {
-        "type": "regex",
-        "source": "(https?://|www\\.|t\\.me/)\\S+"
+        "type": "all_of",
+        "patterns": [
+          { "type": "regex", "source": "(https?://|www\\.|t\\.me/)\\S+" },
+          {
+            "type": "words",
+            "words": [
+              "заходи", "заходите", "переходи", "переходите", "жми", "жмите", "подпишись", "подписывайся", "подписывайтесь",
+              "регистрируйся", "регистрируйтесь", "бонус", "бонусы", "промокод", "розыгрыш", "выигрыш", "заработок", "доход",
+              "click here", "check out", "join us", "join now", "subscribe", "sign up", "bonus", "promo code", "giveaway", "earn"
+            ]
+          }
+        ]
       },
       "positives": [
         { "text": "Заходи сюда https://example-offer.test/bonus" },
-        { "text": "check www.example-shop.test now" }
+        { "text": "Check out www.example-shop.test, big giveaway" }
       ],
       "negatives": [
         { "text": "Как поставить DSM 7.2 без интернета на диске? Пишите здесь" },
-        { "text": "Спасибо, помогло, вопросов больше нет" }
+        { "text": "Спасибо, помогло, вопросов больше нет" },
+        { "text": "Взял вот такой корпус, https://shop.example.test/item/42, диски встали" },
+        { "text": "Делал по этой статье: https://blog.example.test/nas" }
       ]
     },
     {
