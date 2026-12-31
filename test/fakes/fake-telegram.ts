@@ -41,6 +41,12 @@ export class FakeTelegram implements TelegramPort {
     this.maybeFail('sendMessage');
     this.calls.push({ op: 'sendMessage', chatId, text });
   }
+  async sendOnlyTo(chatId: number, _userId: number, text: string): Promise<number> {
+    this.maybeFail('sendMessage');
+    this.calls.push({ op: 'sendMessage', chatId, text });
+    return 0;
+  }
+
   async sendNotice(chatId: number, text: string, appealId: string): Promise<void> {
     this.maybeFail('sendMessage');
     this.calls.push({ op: 'sendMessage', chatId, text: `${text}\n[notice ${appealId}]` });

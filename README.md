@@ -153,8 +153,8 @@ Commands are written in the group. The bot removes an admin's command from the g
 
 | Command | What happens |
 |---|---|
-| `/rules` | Show the group's rules |
-| `/report` | As a reply to a message: ask the admins to check it |
+| `/rules` | Show the group's rules. A member sees the answer alone; when an admin sends it, everybody sees the rules |
+| `/report` | As a reply to a message: ask the admins to check it. The command disappears from the group and only the person who reported sees the answer |
 
 **For the owner of the bot**
 

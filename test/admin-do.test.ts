@@ -20,6 +20,7 @@ function port(opts: { unmuteError?: { description: string }; blockAdminDm?: bool
       if (opts.blockAdminDm && chatId === 7) throw Object.assign(new Error('blocked'), { error_code: 403 });
       sent.push({ chatId, text });
     },
+    sendOnlyTo: async () => undefined,
     sendNotice: async () => undefined,
     answerCallback: async () => undefined,
   };

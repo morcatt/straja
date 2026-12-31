@@ -78,6 +78,13 @@ export function telegramPort(
       const sent = await api.sendMessage(chatId, text, { link_preview_options: { is_disabled: true }, reply_markup, reply_parameters });
       return sent.message_id;
     },
+    sendOnlyTo: async (chatId, userId, text) => {
+      const sent = await api.sendMessage(chatId, text, {
+        link_preview_options: { is_disabled: true },
+        ephemeral_message_parameters: { receiver_user_id: userId },
+      });
+      return sent.message_id;
+    },
     sendNotice: async (chatId, text, appealId, labels) => {
       const reply_markup = {
         inline_keyboard: [

@@ -18,6 +18,11 @@ export interface TelegramPort {
   muteMember(chatId: number, userId: number, untilUnix: number): Promise<void>;
   /** Returns the id of the sent message. `undo` adds the journal buttons; `replyTo` answers an earlier message. */
   sendMessage(chatId: number, text: string, undo?: UndoButtons, replyTo?: number): Promise<number | void>;
+  /**
+   * A message in the group that only this member sees (Telegram's "ephemeral" messages; the bot must be an admin).
+   * Returns 0 for such a message. Any other id means everybody sees it.
+   */
+  sendOnlyTo(chatId: number, userId: number, text: string): Promise<number | void>;
   /** A message with the member's buttons ("Why?" and "This is a mistake") for this appeal id. Returns its id. */
   sendNotice(chatId: number, text: string, appealId: string, labels: { why: string; appeal: string }): Promise<number | void>;
   unbanMember(chatId: number, userId: number): Promise<void>;
@@ -104,6 +109,10 @@ async function performOne(port: TelegramPort, intent: Intent, opts: ExecOptions,
         break;
       }
       case 'say':
+        if (intent.onlyFor !== undefined) {
+          await sayOnlyTo(port, intent.chatId, intent.onlyFor, intent.text, opts, retries);
+          break;
+        }
         // Admin confirmations go to the admin in private; everything else goes to the group.
         await withFloodRetry(
           () => port.sendMessage(intent.privateTo ?? intent.chatId, intent.text),
@@ -153,6 +162,27 @@ async function performOne(port: TelegramPort, intent: Intent, opts: ExecOptions,
       }
     }
   }
+}
+
+/** How long an answer to one member stays in the group when everybody can see it. */
+const PUBLIC_ANSWER_MS = 15_000;
+
+/** Answers one member without filling the group: only they see it, or, if Telegram refuses that, it goes away by itself. */
+async function sayOnlyTo(port: TelegramPort, chatId: number, userId: number, text: string, opts: ExecOptions, retries: number): Promise<void> {
+  let sent: number | void;
+  try {
+    sent = await withFloodRetry(() => port.sendOnlyTo(chatId, userId, text), opts.sleep, retries);
+  } catch {
+    // Not an admin, an anonymous admin, or a server without this feature.
+    sent = await withFloodRetry(() => port.sendMessage(chatId, text), opts.sleep, retries);
+  }
+  if (typeof sent !== 'number' || sent === 0) return;
+  const id = sent;
+  // Not awaited: nothing else waits for this, and a stop of the bot does not hang on it.
+  void opts
+    .sleep(PUBLIC_ANSWER_MS)
+    .then(() => withFloodRetry(() => port.deleteMessage(chatId, id), opts.sleep, retries))
+    .catch((err) => opts.log('answer_delete_failed', { code: (err as { error_code?: number }).error_code ?? 'unknown' }));
 }
 
 /** The admin's command: run its actions, then tell the admin the truth in private. */

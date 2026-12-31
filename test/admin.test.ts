@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../src/app.js';
 import { GROUP_COMMANDS } from '../src/bot/admin.js';
 import { loadRulePack, type RulePack } from '../src/core/rules.js';
@@ -420,6 +420,42 @@ describe('group commands (PROMPT.md 4.5)', () => {
     expect(text).toMatch(/Written by: .+ \(id 555\)/);
     expect(text).toMatch(/Reported by: .+ \(id 9\)/);
     expect(text).toContain('Text: x');
+  });
+
+  it("a member's command is removed and only that member sees the answer", async () => {
+    await boot();
+    for (const cmd of ['/report', '/rules']) {
+      api.reset();
+      const update = groupText(9, cmd);
+      await send(app, update as never);
+      expect(api.of('deleteMessage').map((c) => c.params['message_id'])).toEqual([update.message.message_id]);
+      const sent = api.of('sendMessage');
+      expect(sent.map((c) => c.params['ephemeral_message_parameters'])).toEqual([{ receiver_user_id: 9 }]);
+    }
+  });
+
+  it('if Telegram refuses that, the answer goes to the group and is removed after a while', async () => {
+    await boot();
+    api.reset();
+    api.failures.push({ method: 'sendMessage', status: 400, body: { description: 'Bad Request: not enough rights' } });
+    const update = groupText(9, '/report');
+    await send(app, update as never);
+    await vi.waitFor(() => expect(api.of('deleteMessage')).toHaveLength(2));
+    const [first, second] = api.of('sendMessage');
+    expect(first!.params['ephemeral_message_parameters']).toBeDefined();
+    expect(second!.params['ephemeral_message_parameters']).toBeUndefined();
+    expect(api.of('deleteMessage').map((c) => c.params['message_id'])).toContain(update.message.message_id);
+  });
+
+  it('an admin who sends /rules shows them to everybody', async () => {
+    api.admins.set(GROUP, [7]);
+    await boot();
+    api.reset();
+    await send(app, groupText(7, '/rules') as never);
+    const sent = api.of('sendMessage');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.params['ephemeral_message_parameters']).toBeUndefined();
+    expect(sent[0]!.params['chat_id']).toBe(GROUP);
   });
 
   it('/report does not say the admins were told when there is no chat for reports', async () => {

@@ -16,7 +16,7 @@ export interface GroupCommandInput {
   reply?: { messageId: number; userId: number; isBot?: boolean; userName?: string; text?: string };
   /** Bot username without "@": commands written for another bot are ignored. */
   botUsername?: string;
-  /** The command message itself: admin commands are removed from the group so members do not see them. */
+  /** The command message itself: it is removed from the group. */
   messageId?: number;
 }
 
@@ -67,10 +67,10 @@ export function parseCommand(text: string, botUsername?: string): string | null 
 export function groupCommand(input: GroupCommandInput, deps: GroupCommandDeps): Intent[] {
   const name = parseCommand(input.text, input.botUsername);
   if (name === null) return [];
+  // Every command disappears from the group, whoever typed it: commands must not fill the chat.
+  const hide: Intent[] = input.messageId !== undefined ? [{ kind: 'delete', chatId: input.chatId, messageId: input.messageId }] : [];
   if (ADMIN_ONLY.has(name)) {
-    // Admin commands disappear from the group, whoever typed them, and get no public reply.
-    // What the admin needs to know goes to the admin in private.
-    const hide: Intent[] = input.messageId !== undefined ? [{ kind: 'delete', chatId: input.chatId, messageId: input.messageId }] : [];
+    // No public reply. What the admin needs to know goes to the admin in private.
     if (!input.isAdmin) return hide;
     const out = runCommand(name, input, deps);
     const says = out.filter((i): i is Extract<Intent, { kind: 'say' }> => i.kind === 'say');
@@ -84,7 +84,9 @@ export function groupCommand(input: GroupCommandInput, deps: GroupCommandDeps): 
     return [...hide, ...out.map((i): Intent => (i.kind === 'say' ? { ...i, privateTo: input.fromId } : i))];
   }
   if (!EVERYONE.has(name)) return [];
-  return runCommand(name, input, deps);
+  // Only the member who asked sees the answer. An admin who sends /rules wants everybody to read them.
+  const forAll = name === 'rules' && input.isAdmin;
+  return [...hide, ...runCommand(name, input, deps).map((i): Intent => (i.kind === 'say' && !forAll ? { ...i, onlyFor: input.fromId } : i))];
 }
 
 const chatId = (input: GroupCommandInput): number => input.chatId;

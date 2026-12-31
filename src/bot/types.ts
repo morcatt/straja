@@ -52,7 +52,8 @@ export type Intent =
   | { kind: 'notify_admins'; chatId: number; text: string }
   /** A plain message in the group (replies to commands, rules, warnings). */
   /** privateTo set: the text goes to that user in private, not to the group (admin confirmations). */
-  | { kind: 'say'; chatId: number; text: string; privateTo?: number }
+  /** onlyFor set: shown in the group, but only to that member; if Telegram cannot do that, removed after a few seconds. */
+  | { kind: 'say'; chatId: number; text: string; privateTo?: number; onlyFor?: number }
   /** A warning in the group, as an answer to the member's message. */
   | { kind: 'warn'; chatId: number; messageId: number; text: string }
   | { kind: 'unban'; chatId: number; userId: number }

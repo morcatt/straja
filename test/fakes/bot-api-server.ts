@@ -108,7 +108,8 @@ export class FakeBotApi {
       case 'getChatMember':
         return this.botRights.get(Number(params['chat_id'])) ?? { status: 'member', user: { id: Number(params['user_id']), is_bot: true, first_name: 'Straja' } };
       case 'sendMessage':
-        return { message_id: ++this.lastMessageId, date: 0, chat: { id: Number(params['chat_id']), type: 'supergroup' }, text: String(params['text'] ?? '') };
+        // A message shown to one member has message_id 0, as in the Bot API.
+        return { message_id: params['ephemeral_message_parameters'] ? 0 : ++this.lastMessageId, date: 0, chat: { id: Number(params['chat_id']), type: 'supergroup' }, text: String(params['text'] ?? '') };
       default:
         return true;
     }
